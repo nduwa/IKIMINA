@@ -47,6 +47,14 @@ export async function GET() {
             endDate: true,
           },
         },
+        week: {
+          select: {
+            id: true,
+            weekNumber: true,
+            startDate: true,
+            endDate: true,
+          },
+        },
       },
       orderBy: {
         paidAt: "desc",
@@ -72,7 +80,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { shareId, cycleId, amount, isLate, arrears } = body
+    const { shareId, cycleId, weekId, amount, isLate, arrears } = body
 
     // Validate required fields
     if (!shareId || !cycleId || !amount) {
@@ -146,6 +154,7 @@ export async function POST(request: Request) {
         data: {
           shareId,
           cycleId,
+          weekId: weekId || null,
           ikiminaId,
           amount,
           isLate: isLate || false,

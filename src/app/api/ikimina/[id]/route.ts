@@ -104,7 +104,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       : {
           // IKIMINA users can only update these settings
           contributionAmount: body.contributionAmount,
+          shareAmountPerContribution: body.shareAmountPerContribution,
           cycleFrequency: body.cycleFrequency,
+          payoutAmount: body.payoutAmount,
           gracePeriodDays: body.gracePeriodDays,
           lateFeeBeforePayout: body.lateFeeBeforePayout,
           lateFeeAfterPayout: body.lateFeeAfterPayout,
@@ -131,6 +133,95 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       where: { id },
       data: updateData,
     })
+
+    // If cycleDate is being set, create a cycle if none exists
+    if (body.cycleDate) {
+      const cycleStartDate = new Date(body.cycleDate)
+      
+      // Get IKIMINA to check cycle frequency
+      const ikimina = await prisma.iKIMINA.findUnique({
+        where: { id },
+        select: { cycleFrequency: true }
+      })
+      
+      // Get the last cycle number
+      const lastCycle = await prisma.cycle.findFirst({
+        where: { ikiminaId: id },
+        orderBy: { cycleNumber: "desc" },
+      })
+
+      const nextCycleNumber = (lastCycle?.cycleNumber || 0) + 1
+
+      // End date is always 365 days from start date (ordinary year rule)
+      const endDate = new Date(cycleStartDate)
+      endDate.setDate(endDate.getDate() + 364) // +364 to make it 365 days inclusive
+
+      const today = new Date()
+
+      // Create cycle and weeks in a transaction
+      await prisma.$transaction(async (tx) => {
+        // Mark all existing cycles as inactive
+        await tx.cycle.updateMany({
+          where: { ikiminaId: id, isActive: true },
+          data: { isActive: false },
+        })
+
+        // Create new active cycle
+        const newCycle = await tx.cycle.create({
+          data: {
+            ikiminaId: id,
+            cycleNumber: nextCycleNumber,
+            startDate: cycleStartDate,
+            endDate: endDate,
+            isActive: true,
+            isCompleted: false,
+            isLocked: false,
+          },
+        })
+
+        // Generate weeks if frequency is WEEKLY
+        if (ikimina?.cycleFrequency === "WEEKLY") {
+          const weeks = []
+          let currentWeekStart = new Date(cycleStartDate)
+          
+          for (let weekNum = 1; weekNum <= 52; weekNum++) {
+            // Find the next Tuesday for week end (or current day if it's Tuesday)
+            let weekEnd = new Date(currentWeekStart)
+            const dayOfWeek = weekEnd.getDay()
+            const daysUntilNextMonday = dayOfWeek === 1 ? 0 : (8 - dayOfWeek) % 7
+            weekEnd.setDate(weekEnd.getDate() + daysUntilNextMonday)
+            
+            // Don't exceed cycle end date
+            if (weekEnd > endDate) {
+              weekEnd = new Date(endDate)
+            }
+            
+            // Check if this week is current
+            const isCurrent = today >= currentWeekStart && today <= weekEnd
+            
+            weeks.push({
+              cycleId: newCycle.id,
+              weekNumber: weekNum,
+              startDate: new Date(currentWeekStart),
+              endDate: new Date(weekEnd),
+              isCurrent: isCurrent,
+            })
+            
+            // Stop if we've reached the end date
+            if (weekEnd >= endDate) break
+            
+            // Next week starts on Tuesday
+            currentWeekStart = new Date(weekEnd)
+            currentWeekStart.setDate(currentWeekStart.getDate() + 1)
+          }
+          
+          // Create all weeks
+          await tx.week.createMany({
+            data: weeks,
+          })
+        }
+      })
+    }
 
     // Create audit log
     const action = body.isActive !== undefined 

@@ -4,17 +4,38 @@ import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 
 // GET /api/cycles - Get all cycles
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const session = await getServerSession(authOptions)
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
+    // Check if requesting current cycle
+    const { searchParams } = new URL(request.url)
+    const currentOnly = searchParams.get('current') === 'true'
+    const ikiminaIdParam = searchParams.get('ikiminaId')
+
     // Determine which IKIMINA's cycles to fetch
-    let ikiminaId = null
+    let ikiminaId = ikiminaIdParam || null
     if (session.user.scope === "IKIMINA") {
       ikiminaId = session.user.ikiminaId
+    }
+
+    if (currentOnly) {
+      // Fetch current active cycle
+      const today = new Date()
+      const currentCycle = await prisma.cycle.findFirst({
+        where: {
+          ...(ikiminaId ? { ikiminaId } : {}),
+          isActive: true,
+        },
+        orderBy: {
+          cycleNumber: "desc",
+        },
+      })
+
+      return NextResponse.json(currentCycle ? [currentCycle] : [])
     }
 
     const cycles = await prisma.cycle.findMany({
@@ -22,6 +43,7 @@ export async function GET() {
       include: {
         _count: {
           select: {
+            weeks: true,
             contributions: true,
             payouts: true,
           },
@@ -32,7 +54,7 @@ export async function GET() {
       },
     })
 
-    return NextResponse.json(cycles)
+    return NextResponse.json({ cycles })
   } catch (error) {
     console.error("Error fetching cycles:", error)
     return NextResponse.json(

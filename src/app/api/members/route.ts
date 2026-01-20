@@ -42,6 +42,16 @@ export async function GET(request: Request) {
             isPaid: true,
           },
         },
+        penalties: {
+          select: {
+            id: true,
+            amount: true,
+            isPaid: true,
+            paidAt: true,
+            reason: true,
+            penaltyType: true,
+          },
+        },
         _count: {
           select: {
             loans: true,

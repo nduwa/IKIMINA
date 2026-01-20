@@ -39,6 +39,7 @@ model IKIMINA {
   isActive             Boolean            @default(true)
   cycleType            CycleType          @default(WEEKLY)
   contributionAmount   Float              @default(0)
+  shareAmountPerContribution Float?       @default(0)
   cycleFrequency       CycleFrequency     @default(WEEKLY)
   gracePeriodDays      Int?
   lateFeeBeforePayout  Float?
@@ -67,11 +68,62 @@ model IKIMINA {
   moduleActivations    ModuleActivation[]
   notifications        Notification[]
   payouts              Payout[]
+  payoutAmounts        PayoutAmount[]
   penalties            Penalty[]
+  revexEntries         RevexEntry[]
   seasons              Season[]
+  shareAmounts         ShareAmount[]
   users                User[]
 
   @@map("ikiminas")
+}
+
+model PayoutAmount {
+  id          String   @id @default(uuid()) @map("__kp_PayoutAmount")
+  amount      Float
+  description String?
+  isActive    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  ikiminaId   String   @map("_kf_IKIMINA")
+  ikimina     IKIMINA  @relation(fields: [ikiminaId], references: [id], onDelete: Cascade)
+
+  @@map("payout_amounts")
+}
+
+model ShareAmount {
+  id          String   @id @default(uuid()) @map("__kp_ShareAmount")
+  amount      Float
+  description String?
+  isDefault   Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  ikiminaId   String   @map("_kf_IKIMINA")
+  ikimina     IKIMINA  @relation(fields: [ikiminaId], references: [id], onDelete: Cascade)
+
+  @@map("share_amounts")
+}
+
+enum RevexType {
+  INCOME
+  EXPENSE
+}
+
+model RevexEntry {
+  id          String    @id @default(uuid()) @map("__kp_RevexEntry")
+  type        RevexType
+  amount      Float
+  category    String
+  description String?   @db.Text
+  date        DateTime
+  createdBy   String    @map("_kf_CreatedBy")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  ikiminaId   String    @map("_kf_IKIMINA")
+  ikimina     IKIMINA   @relation(fields: [ikiminaId], references: [id], onDelete: Cascade)
+
+  @@map("revex_entries")
 }
 
 model Season {
@@ -148,17 +200,35 @@ model Cycle {
   cycleNumber    Int
   startDate      DateTime
   endDate        DateTime
+  isActive       Boolean         @default(false)
   isCompleted    Boolean         @default(false)
   isLocked       Boolean         @default(false)
+  bankBalance    Float?          @default(0)
   createdAt      DateTime        @default(now())
   ikiminaId      String          @map("_kf_IKIMINA")
   contributions  Contribution[]
   ikimina        IKIMINA         @relation(fields: [ikiminaId], references: [id])
   loanRepayments LoanRepayment[]
   payouts        Payout[]
+  weeks          Week[]
 
   @@unique([ikiminaId, cycleNumber])
   @@map("cycles")
+}
+
+model Week {
+  id            String         @id @default(uuid()) @map("__kp_Week")
+  weekNumber    Int
+  startDate     DateTime
+  endDate       DateTime
+  isCurrent     Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  cycleId       String         @map("_kf_Cycle")
+  cycle         Cycle          @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  contributions Contribution[]
+
+  @@unique([cycleId, weekNumber])
+  @@map("weeks")
 }
 
 model Contribution {
@@ -170,8 +240,10 @@ model Contribution {
   createdAt DateTime @default(now())
   shareId   String   @map("_kf_Share")
   cycleId   String   @map("_kf_Cycle")
+  weekId    String?  @map("_kf_Week")
   ikiminaId String   @map("_kf_IKIMINA")
   cycle     Cycle    @relation(fields: [cycleId], references: [id])
+  week      Week?    @relation(fields: [weekId], references: [id])
   ikimina   IKIMINA  @relation(fields: [ikiminaId], references: [id])
   share     Share    @relation(fields: [shareId], references: [id])
 
@@ -232,13 +304,16 @@ model LoanRepayment {
 
 model DoublePurchase {
   id              String               @id @default(uuid()) @map("__kp_DoublePurchase")
+  referenceNumber String
   cost            Float
-  remainingCycles Int
+  remainingCycles Int?
   status          DoublePurchaseStatus @default(PENDING)
   requestedAt     DateTime             @default(now())
   approvedAt      DateTime?
   rejectedAt      DateTime?
   rejectionReason String?
+  doubleRateName  String?
+  doubleRateAmount Float?
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
   shareId         String               @map("_kf_Share")
@@ -353,4 +428,8 @@ enum NotificationType {
   CONTRIBUTION_DUE
   LOAN_APPROVED
   LOAN_REJECTED
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
 }
