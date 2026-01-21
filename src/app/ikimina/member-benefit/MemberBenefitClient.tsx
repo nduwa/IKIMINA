@@ -27,7 +27,7 @@ export default function MemberBenefitClient() {
   const [showProjectedShareModal, setShowProjectedShareModal] = useState(false);
   const [memberBenefitPage, setMemberBenefitPage] = useState(1);
   const itemsPerPage = 15;
-  
+
   // Filter states
   const [showFilterPanel, setShowFilterPanel] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -37,61 +37,71 @@ export default function MemberBenefitClient() {
   const [filterContributionMax, setFilterContributionMax] = useState(0);
   const [filterPayoutMin, setFilterPayoutMin] = useState(0);
   const [filterPayoutMax, setFilterPayoutMax] = useState(0);
-  const [filterSortBy, setFilterSortBy] = useState<"name" | "shares" | "contribution" | "payout" | "shareByContribution">("name");
+  const [filterSortBy, setFilterSortBy] = useState<
+    "name" | "shares" | "contribution" | "payout" | "shareByContribution"
+  >("name");
 
   const ikiminaId = session?.user?.ikiminaId;
 
   // Filter utility functions
   const filterMembers = () => {
-    return memberSummaries.filter((member) => {
-      // Search filter
-      if (
-        searchTerm &&
-        !member.fullName.toLowerCase().includes(searchTerm.toLowerCase())
-      ) {
-        return false;
-      }
+    return memberSummaries
+      .filter((member) => {
+        // Search filter
+        if (
+          searchTerm &&
+          !member.fullName.toLowerCase().includes(searchTerm.toLowerCase())
+        ) {
+          return false;
+        }
 
-      // Shares range filter
-      if (filterSharesMin > 0 && member.numberOfShares < filterSharesMin) {
-        return false;
-      }
-      if (filterSharesMax > 0 && member.numberOfShares > filterSharesMax) {
-        return false;
-      }
+        // Shares range filter
+        if (filterSharesMin > 0 && member.numberOfShares < filterSharesMin) {
+          return false;
+        }
+        if (filterSharesMax > 0 && member.numberOfShares > filterSharesMax) {
+          return false;
+        }
 
-      // Contribution range filter
-      if (filterContributionMin > 0 && member.totalContribution < filterContributionMin) {
-        return false;
-      }
-      if (filterContributionMax > 0 && member.totalContribution > filterContributionMax) {
-        return false;
-      }
+        // Contribution range filter
+        if (
+          filterContributionMin > 0 &&
+          member.totalContribution < filterContributionMin
+        ) {
+          return false;
+        }
+        if (
+          filterContributionMax > 0 &&
+          member.totalContribution > filterContributionMax
+        ) {
+          return false;
+        }
 
-      // Payout range filter
-      if (filterPayoutMin > 0 && member.totalPayout < filterPayoutMin) {
-        return false;
-      }
-      if (filterPayoutMax > 0 && member.totalPayout > filterPayoutMax) {
-        return false;
-      }
+        // Payout range filter
+        if (filterPayoutMin > 0 && member.totalPayout < filterPayoutMin) {
+          return false;
+        }
+        if (filterPayoutMax > 0 && member.totalPayout > filterPayoutMax) {
+          return false;
+        }
 
-      return true;
-    }).sort((a, b) => {
-      switch (filterSortBy) {
-        case "shares":
-          return b.numberOfShares - a.numberOfShares;
-        case "contribution":
-          return b.totalContribution - a.totalContribution;
-        case "payout":
-          return b.totalPayout - a.totalPayout;
-        case "shareByContribution":
-          return b.shareByContribution - a.shareByContribution;
-        case "name":
-        default:
-          return a.fullName.localeCompare(b.fullName);
-      }
-    });
+        return true;
+      })
+      .sort((a, b) => {
+        switch (filterSortBy) {
+          case "shares":
+            return b.numberOfShares - a.numberOfShares;
+          case "contribution":
+            return b.totalContribution - a.totalContribution;
+          case "payout":
+            return b.totalPayout - a.totalPayout;
+          case "shareByContribution":
+            return b.shareByContribution - a.shareByContribution;
+          case "name":
+          default:
+            return a.fullName.localeCompare(b.fullName);
+        }
+      });
   };
 
   const getActiveFilterCount = () => {
@@ -717,7 +727,9 @@ export default function MemberBenefitClient() {
             {showFilterPanel && (
               <div className="bg-gradient-to-r from-purple-50 to-purple-100 rounded-xl p-6 border-2 border-purple-200 shadow-lg">
                 <div className="flex justify-between items-center mb-4">
-                  <h3 className="text-lg font-bold text-purple-900">Advanced Filters</h3>
+                  <h3 className="text-lg font-bold text-purple-900">
+                    Advanced Filters
+                  </h3>
                   <button
                     onClick={resetFilters}
                     className="px-3 py-1 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 transition-colors"
@@ -749,7 +761,9 @@ export default function MemberBenefitClient() {
                     <input
                       type="number"
                       value={filterSharesMin || ""}
-                      onChange={(e) => setFilterSharesMin(Number(e.target.value) || 0)}
+                      onChange={(e) =>
+                        setFilterSharesMin(Number(e.target.value) || 0)
+                      }
                       placeholder="Min shares"
                       className="w-full px-3 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
@@ -762,7 +776,9 @@ export default function MemberBenefitClient() {
                     <input
                       type="number"
                       value={filterSharesMax || ""}
-                      onChange={(e) => setFilterSharesMax(Number(e.target.value) || 0)}
+                      onChange={(e) =>
+                        setFilterSharesMax(Number(e.target.value) || 0)
+                      }
                       placeholder="Max shares"
                       className="w-full px-3 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
@@ -776,7 +792,9 @@ export default function MemberBenefitClient() {
                     <input
                       type="number"
                       value={filterContributionMin || ""}
-                      onChange={(e) => setFilterContributionMin(Number(e.target.value) || 0)}
+                      onChange={(e) =>
+                        setFilterContributionMin(Number(e.target.value) || 0)
+                      }
                       placeholder="Min contribution"
                       className="w-full px-3 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
@@ -789,7 +807,9 @@ export default function MemberBenefitClient() {
                     <input
                       type="number"
                       value={filterContributionMax || ""}
-                      onChange={(e) => setFilterContributionMax(Number(e.target.value) || 0)}
+                      onChange={(e) =>
+                        setFilterContributionMax(Number(e.target.value) || 0)
+                      }
                       placeholder="Max contribution"
                       className="w-full px-3 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
@@ -803,7 +823,9 @@ export default function MemberBenefitClient() {
                     <input
                       type="number"
                       value={filterPayoutMin || ""}
-                      onChange={(e) => setFilterPayoutMin(Number(e.target.value) || 0)}
+                      onChange={(e) =>
+                        setFilterPayoutMin(Number(e.target.value) || 0)
+                      }
                       placeholder="Min payout"
                       className="w-full px-3 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
@@ -816,7 +838,9 @@ export default function MemberBenefitClient() {
                     <input
                       type="number"
                       value={filterPayoutMax || ""}
-                      onChange={(e) => setFilterPayoutMax(Number(e.target.value) || 0)}
+                      onChange={(e) =>
+                        setFilterPayoutMax(Number(e.target.value) || 0)
+                      }
                       placeholder="Max payout"
                       className="w-full px-3 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
                     />
@@ -834,9 +858,13 @@ export default function MemberBenefitClient() {
                     >
                       <option value="name">Member Name (A-Z)</option>
                       <option value="shares">Total Shares (High to Low)</option>
-                      <option value="contribution">Total Contribution (High to Low)</option>
+                      <option value="contribution">
+                        Total Contribution (High to Low)
+                      </option>
                       <option value="payout">Total Payout (High to Low)</option>
-                      <option value="shareByContribution">Share by Contribution (High to Low)</option>
+                      <option value="shareByContribution">
+                        Share by Contribution (High to Low)
+                      </option>
                     </select>
                   </div>
                 </div>
@@ -1028,7 +1056,10 @@ export default function MemberBenefitClient() {
                       );
                       const startIndex = (memberBenefitPage - 1) * itemsPerPage;
                       const endIndex = startIndex + itemsPerPage;
-                      const paginatedData = filtered.slice(startIndex, endIndex);
+                      const paginatedData = filtered.slice(
+                        startIndex,
+                        endIndex,
+                      );
 
                       return paginatedData.map((member, idx) => (
                         <tr
