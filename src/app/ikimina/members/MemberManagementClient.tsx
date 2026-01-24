@@ -625,7 +625,11 @@ export default function MemberManagementClient() {
                     <input
                       type="tel"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      //onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value.replace(/[^+\d]/g, '')
+                        setPhone(value)
+                      }}
                       placeholder="+250788123456"
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
                       required
@@ -649,8 +653,12 @@ export default function MemberManagementClient() {
                     <input
                       type="text"
                       value={nid}
-                      onChange={(e) => setNid(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value.replace(/\D/g, '')
+                        setNid(value)
+                      }}
                       placeholder="16-digit NID"
+                      maxLength={16}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
                     />
                   </div>
@@ -662,7 +670,12 @@ export default function MemberManagementClient() {
                     <input
                       type="text"
                       value={pid}
-                      onChange={(e) => setPid(e.target.value)}
+                      //onChange={(e) => setPid(e.target.value)}
+                      // Only allow numeric input
+                      onChange={(e) => {
+                        const value = e.target.value.replace(/\D/g, '')
+                        setPid(value)
+                      }}
                       placeholder="Passport number"
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
                     />
@@ -783,7 +796,11 @@ export default function MemberManagementClient() {
                     <input
                       type="text"
                       value={nid}
-                      onChange={(e) => setNid(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value.replace(/\D/g, '')
+                        setNid(value)
+                      }}
+                      maxLength={16}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
                     />
                   </div>
