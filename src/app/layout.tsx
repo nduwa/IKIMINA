@@ -29,7 +29,7 @@ export default async function RootLayout({
   await ensureSuperAdmin();
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >

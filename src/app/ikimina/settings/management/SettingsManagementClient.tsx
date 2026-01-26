@@ -5,6 +5,16 @@ import { useEffect, useState } from "react"
 import DashboardLayout from "@/components/DashboardLayout"
 import { ikiminaMenuItems } from "@/lib/ikimina-menu"
 import { showSuccess, showError } from "@/lib/toast"
+import {
+  DollarSign,
+  CreditCard,
+  Home,
+  RefreshCw,
+  Briefcase,
+  Gem,
+  Settings,
+} from "lucide-react";
+
 
 interface IKIMINASettings {
   contributionAmount?: number
@@ -535,14 +545,22 @@ export default function SettingsManagementClient() {
   }
 
   const tabs = [
-    { id: "contribution" as const, label: "Contribution Settings", icon: "💰" },
-    { id: "payout" as const, label: "Payout Settings", icon: "💵" },
-    { id: "bank-balance" as const, label: "Cycle Bank Balance", icon: "🏦" },
-    { id: "double-purchase" as const, label: "Double Purchase Settings", icon: "🔄" },
-    { id: "loan" as const, label: "Loan Settings", icon: "💼" },
-    { id: "share-amounts" as const, label: "Member Share Amounts", icon: "💎" },
-    { id: "cycle-settings" as const, label: "Cycle Settings", icon: "🔄" },
-  ]
+    {
+      id: "contribution" as const,
+      label: "Contribution Settings",
+      icon: DollarSign,
+    },
+    { id: "payout" as const, label: "Payout Settings", icon: CreditCard },
+    { id: "bank-balance" as const, label: "Cycle Bank Balance", icon: Home },
+    {
+      id: "double-purchase" as const,
+      label: "Double Purchase Settings",
+      icon: RefreshCw,
+    },
+    { id: "loan" as const, label: "Loan Settings", icon: Briefcase },
+    { id: "share-amounts" as const, label: "Member Share Amounts", icon: Gem },
+    { id: "cycle-settings" as const, label: "Cycle Settings", icon: Settings },
+  ];
 
   return (
     <DashboardLayout menuItems={ikiminaMenuItems}>
@@ -587,7 +605,7 @@ export default function SettingsManagementClient() {
                     }
                   `}
                 >
-                  <span className="text-lg">{tab.icon}</span>
+                  <span className="text-lg">{<tab.icon className="w-5 h-5" />}</span>
                   {tab.label}
                   {activeTab === tab.id && (
                     <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-gray-600 to-gray-700 rounded-t-full"></div>
