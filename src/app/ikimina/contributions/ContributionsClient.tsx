@@ -3,6 +3,7 @@
 import { useSession } from "next-auth/react"
 import { useEffect, useState } from "react"
 import DashboardLayout from "@/components/DashboardLayout"
+import CurrentCycleWeekBanner from "@/components/CurrentCycleWeekBanner"
 import { ikiminaMenuItems } from "@/lib/ikimina-menu"
 import { showSuccess, showError } from "@/lib/toast"
 import * as XLSX from 'xlsx'
@@ -151,19 +152,21 @@ export default function ContributionsClient() {
         
         setWeeks(weeksUpToCurrent)
         
-        const current = allWeeks.find((w: any) => {
-          const weekStart = new Date(w.startDate)
-          const weekEnd = new Date(w.endDate)
-          return today >= weekStart && today <= weekEnd
-        })
-        if (current) {
-          setCurrentWeek(current)
-          if (!skipSetSelectedWeek) {
-            setSelectedWeekId(current.id)
+        // Fetch the current week from the API instead of calculating it here
+        const currentWeekResponse = await fetch('/api/weeks?current=true')
+        if (currentWeekResponse.ok) {
+          const currentWeekData = await currentWeekResponse.json()
+          const current = currentWeekData.week
+          
+          if (current) {
+            setCurrentWeek(current)
+            if (!skipSetSelectedWeek) {
+              setSelectedWeekId(current.id)
+            }
+          } else if (weeksUpToCurrent.length > 0 && !skipSetSelectedWeek) {
+            setSelectedWeekId(weeksUpToCurrent[weeksUpToCurrent.length - 1].id)
+            setCurrentWeek(null)
           }
-        } else if (weeksUpToCurrent.length > 0 && !skipSetSelectedWeek) {
-          setSelectedWeekId(weeksUpToCurrent[weeksUpToCurrent.length - 1].id)
-          setCurrentWeek(null)
         }
       }
     } catch (error) {
@@ -959,10 +962,24 @@ export default function ContributionsClient() {
               </button>
               <button
                 onClick={() => {
-                  setShowContributionModal(true)
+                  // Reset form to initial state before opening modal
+                  setSelectedMemberId("")
+                  setAmount(0)
+                  setExpectedAmount(0)
+                  setIsLate(false)
+                  setArrears(0)
+                  
+                  // Set active cycle
+                  if (activeCycle) {
+                    setSelectedCycleId(activeCycle.id)
+                  }
+                  
+                  // Set current week
                   if (currentWeek) {
                     setSelectedWeekId(currentWeek.id)
                   }
+                  
+                  setShowContributionModal(true)
                 }}
                 className="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-gray-600 to-gray-700 text-white rounded-xl hover:from-gray-700 hover:to-gray-800 shadow-lg hover:shadow-xl transition-all duration-200 font-semibold flex items-center justify-center gap-2"
               >

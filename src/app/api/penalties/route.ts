@@ -13,13 +13,16 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url)
     const ikiminaId = searchParams.get("ikiminaId")
+    const memberId = searchParams.get("memberId")
+    const isPaidParam = searchParams.get("isPaid")
 
-    if (!ikiminaId) {
-      return NextResponse.json({ error: "IKIMINA ID required" }, { status: 400 })
-    }
+    const whereClause: any = {}
+    if (ikiminaId) whereClause.ikiminaId = ikiminaId
+    if (memberId) whereClause.memberId = memberId
+    if (isPaidParam !== null) whereClause.isPaid = isPaidParam === "true"
 
     const penalties = await prisma.penalty.findMany({
-      where: { ikiminaId },
+      where: whereClause,
       include: {
         member: {
           select: {
@@ -32,7 +35,7 @@ export async function GET(request: NextRequest) {
       orderBy: { createdAt: "desc" },
     })
 
-    return NextResponse.json(penalties)
+    return NextResponse.json({ penalties, count: penalties.length })
   } catch (error) {
     console.error("Error fetching penalties:", error)
     return NextResponse.json(

@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     // Determine which IKIMINA's cycles to fetch
     let ikiminaId = ikiminaIdParam || null
     if (session.user.scope === "IKIMINA") {
-      ikiminaId = session.user.ikiminaId
+      ikiminaId = session.user.ikiminaId || null
     }
 
     if (currentOnly) {

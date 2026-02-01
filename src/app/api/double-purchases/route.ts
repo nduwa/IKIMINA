@@ -61,6 +61,131 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Get member ID from the first share
+    const firstShare = await prisma.share.findUnique({
+      where: { id: shareIdsToProcess[0] },
+      include: { member: true }
+    })
+
+    if (!firstShare || !firstShare.member) {
+      return NextResponse.json(
+        { error: "Share not found or has no member" },
+        { status: 400 }
+      )
+    }
+
+    const memberId = firstShare.member.id
+
+    // Get all member's shares to check contributions
+    const memberShares = await prisma.share.findMany({
+      where: { memberId: memberId }
+    })
+
+    const memberShareIds = memberShares.map(s => s.id)
+
+    // Check for unpaid penalties first
+    const penalties = await prisma.penalty.findMany({
+      where: {
+        memberId: memberId,
+        isPaid: false
+      }
+    })
+
+    const totalPenalties = penalties.reduce((sum, p) => sum + (p.amount || 0), 0)
+
+    if (totalPenalties > 0) {
+      return NextResponse.json(
+        { error: `Member has unpaid penalties of ${totalPenalties.toLocaleString()} RWF. All penalties must be paid before requesting a double purchase.` },
+        { status: 400 }
+      )
+    }
+
+    // Get active cycle
+    const activeCycle = await prisma.cycle.findFirst({
+      where: { ikiminaId: body.ikiminaId, isActive: true }
+    })
+
+    if (!activeCycle) {
+      return NextResponse.json(
+        { error: "No active cycle found" },
+        { status: 400 }
+      )
+    }
+
+    // Get IKIMINA settings for contribution amount
+    const ikimina = await prisma.iKIMINA.findUnique({
+      where: { id: body.ikiminaId }
+    })
+
+    if (!ikimina) {
+      return NextResponse.json(
+        { error: "IKIMINA not found" },
+        { status: 400 }
+      )
+    }
+
+    const contributionAmountPerShare = ikimina.contributionAmount || 0
+
+    // Get all contributions for member's shares in active cycle
+    const contributions = await prisma.contribution.findMany({
+      where: {
+        shareId: { in: memberShareIds },
+        cycleId: activeCycle.id
+      },
+      include: {
+        week: true,
+        cycle: true
+      }
+    })
+
+    // Calculate arrears using the same method as contributions page
+    const contributedWeeks = new Set(contributions.map(c => c.week?.weekNumber).filter(w => w))
+    
+    // Get current week to determine how many weeks have passed
+    const currentWeek = await prisma.week.findFirst({
+      where: {
+        cycleId: activeCycle.id,
+        isCurrent: true
+      }
+    })
+
+    const currentWeekNumber = currentWeek?.weekNumber || 1
+    
+    let arrearsAmount = 0
+    
+    // Calculate arrears from missing past weeks
+    let missingWeeks = 0
+    for (let i = 1; i < currentWeekNumber; i++) {
+      if (!contributedWeeks.has(i)) missingWeeks++
+    }
+    arrearsAmount = missingWeeks * contributionAmountPerShare * memberShares.length
+    
+    // Add shortfall from partial payments (excluding late fees/penalties)
+    contributions.forEach(c => {
+      if (c.arrears > 0 && c.week && c.week.weekNumber < currentWeekNumber) {
+        const shortfall = Math.max(0, contributionAmountPerShare - c.amount)
+        arrearsAmount += shortfall
+      }
+    })
+
+    console.log('Double Purchase Request Validation (contributions page method):', {
+      memberId,
+      memberShares: memberShares.length,
+      contributionAmountPerShare,
+      currentWeekNumber,
+      contributedWeeks: Array.from(contributedWeeks),
+      missingWeeks,
+      arrearsAmount
+    })
+
+    if (arrearsAmount > 0) {
+      console.log(`Blocking request: arrearsAmount = ${arrearsAmount}`)
+      return NextResponse.json(
+        { error: `Member has outstanding contribution arrears of ${arrearsAmount.toLocaleString()} RWF. All arrears must be paid before requesting a double purchase.` },
+        { status: 400 }
+      )
+    }
+
     // Check if there's already a pending request for any of these shares
     const existingRequests = await prisma.doublePurchase.findMany({
       where: {
