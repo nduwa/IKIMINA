@@ -1,6 +1,7 @@
 "use client"
 
 import DashboardLayout from "@/components/DashboardLayout"
+import CurrentCycleWeekBanner from "@/components/CurrentCycleWeekBanner"
 import { useSession } from "next-auth/react"
 import { ikiminaMenuItems } from "@/lib/ikimina-menu"
 import { useEffect, useState } from "react"
@@ -211,6 +212,9 @@ export default function IkiminaDashboardClient() {
   return (
     <DashboardLayout menuItems={ikiminaMenuItems}>
       <div className="p-3 sm:p-4 md:p-6 lg:p-8 max-w-8xl mx-auto">
+        {/* Current Cycle/Week Banner */}
+        <CurrentCycleWeekBanner />
+        
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-600 rounded-2xl shadow-xl p-6 mb-6 text-white">
           <h1 className="text-3xl font-bold mb-2">IKIMINA Dashboard</h1>

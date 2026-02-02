@@ -3,6 +3,7 @@
 import { useSession } from "next-auth/react"
 import { useState, useEffect } from "react"
 import DashboardLayout from "@/components/DashboardLayout"
+import CurrentCycleWeekBanner from "@/components/CurrentCycleWeekBanner"
 import { ikiminaMenuItems } from "@/lib/ikimina-menu"
 import { showSuccess, showError } from "@/lib/toast"
 
@@ -143,6 +144,9 @@ export default function RevexClient() {
   return (
     <DashboardLayout menuItems={ikiminaMenuItems}>
       <div className="p-3 sm:p-4 md:p-6 lg:p-8 max-w-8xl mx-auto">
+        {/* Current Cycle/Week Banner */}
+        <CurrentCycleWeekBanner />
+        
         {/* Hero Header */}
         <div className="bg-gradient-to-r from-gray-600 via-gray-500 to-gray-600 rounded-2xl shadow-xl p-8 mb-8">
           <div className="flex items-center justify-between">

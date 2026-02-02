@@ -3,6 +3,7 @@
 import { useSession } from "next-auth/react"
 import { useEffect, useState } from "react"
 import DashboardLayout from "@/components/DashboardLayout"
+import CurrentCycleWeekBanner from "@/components/CurrentCycleWeekBanner"
 import { ikiminaMenuItems } from "@/lib/ikimina-menu"
 import { showError, showSuccess } from "@/lib/toast"
 
@@ -256,6 +257,9 @@ export default function ReportsClient() {
   return (
     <DashboardLayout menuItems={ikiminaMenuItems}>
       <div className="p-3 sm:p-4 md:p-6 lg:p-8 max-w-8xl mx-auto">
+        {/* Current Cycle/Week Banner */}
+        <CurrentCycleWeekBanner />
+        
         {/* Hero Header */}
         <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-blue-600 rounded-2xl shadow-xl p-6 sm:p-8 mb-6">
           <h1 className="text-2xl sm:text-3xl font-bold text-white">Comprehensive Reports</h1>
