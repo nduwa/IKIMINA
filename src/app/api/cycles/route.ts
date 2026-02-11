@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { getWeeksForCycle } from "@/lib/week-utils"
 
 // GET /api/cycles - Get all cycles
 export async function GET(request: Request) {
@@ -54,7 +55,7 @@ export async function GET(request: Request) {
       },
     })
 
-    return NextResponse.json({ cycles })
+    return NextResponse.json(cycles)
   } catch (error) {
     console.error("Error fetching cycles:", error)
     return NextResponse.json(
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { ikiminaId, startDate, endDate } = body
+    const { ikiminaId, startDate, endDate, name, totalWeeks, totalMonths, isActive, frequency, weekStartDay, weekEndDay, monthStartDate, monthEndDate } = body
 
     // Validate required fields
     if (!ikiminaId || !startDate || !endDate) {
@@ -107,12 +108,24 @@ export async function POST(request: Request) {
 
     // Create cycle
     const cycle = await prisma.$transaction(async (tx) => {
+      // If isActive is true, deactivate all other cycles first
+      if (isActive) {
+        await tx.cycle.updateMany({
+          where: { ikiminaId, isActive: true },
+          data: { isActive: false },
+        })
+      }
+
       const newCycle = await tx.cycle.create({
         data: {
           ikiminaId,
           cycleNumber: nextCycleNumber,
+          name: name || null,
           startDate: new Date(startDate),
           endDate: new Date(endDate),
+          totalWeeks: totalWeeks || null,
+          totalMonths: totalMonths || null,
+          isActive: isActive ?? true, // New cycles are active by default
           isCompleted: false,
           isLocked: false,
         },
@@ -126,6 +139,28 @@ export async function POST(request: Request) {
         },
       })
 
+      // Generate weeks for the cycle
+      console.log('Generating weeks for cycle:', newCycle.id)
+      const weeks = getWeeksForCycle(new Date(startDate), new Date(endDate))
+      console.log(`Creating ${weeks.length} weeks for cycle`)
+      
+      // Create Week records in database
+      const weekRecords = await Promise.all(
+        weeks.map(week => 
+          tx.week.create({
+            data: {
+              cycleId: newCycle.id,
+              weekNumber: week.weekNumber,
+              startDate: week.startDate,
+              endDate: week.endDate,
+              isCurrent: week.isCurrent,
+            }
+          })
+        )
+      )
+      
+      console.log(`Created ${weekRecords.length} week records`)
+
       // Create audit log
       await tx.auditLog.create({
         data: {
@@ -138,6 +173,12 @@ export async function POST(request: Request) {
             startDate,
             endDate,
             ikiminaId,
+            frequency: frequency || 'WEEKLY',
+            weekStartDay,
+            weekEndDay,
+            monthStartDate,
+            monthEndDate,
+            weeksGenerated: weekRecords.length,
           }),
         },
       })

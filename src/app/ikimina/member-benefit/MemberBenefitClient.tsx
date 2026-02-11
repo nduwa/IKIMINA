@@ -3,8 +3,8 @@
 import React, { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import DashboardLayout from "@/components/DashboardLayout";
-import CurrentCycleWeekBanner from "@/components/CurrentCycleWeekBanner";
 import { ikiminaMenuItems } from "@/lib/ikimina-menu";
+import { ProjectedShareModal } from "@/components/IKIMINA/member-benefit";
 
 interface MemberSummary {
   memberId: string;
@@ -26,6 +26,8 @@ export default function MemberBenefitClient() {
   const [totalExpenses, setTotalExpenses] = useState(0);
   const [bankBalance, setBankBalance] = useState(0);
   const [showProjectedShareModal, setShowProjectedShareModal] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const recordsPerPage = 10;
 
   const ikiminaId = session?.user?.ikiminaId;
 
@@ -446,44 +448,80 @@ export default function MemberBenefitClient() {
   return (
     <DashboardLayout menuItems={ikiminaMenuItems}>
       <div className="p-3 sm:p-4 md:p-6 lg:p-8 max-w-8xl mx-auto">
-        {/* Current Cycle/Week Banner */}
-        <CurrentCycleWeekBanner />
-        
-        {/* Hero Header */}
-        <div className="bg-gradient-to-r from-gray-600 via-gray-500 to-gray-600 rounded-2xl shadow-xl p-6 sm:p-8 mb-6">
-          <div className="flex justify-between items-start">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-white">Member Benefit Report</h1>
-              <p className="text-gray-100 mt-2">Comprehensive member statistics and benefits overview</p>
+        {/* Hero Header with integrated Cycle/Week Banner */}
+        <div className="bg-gradient-to-r from-gray-700 via-gray-600 to-gray-700 rounded-2xl shadow-xl p-4 sm:p-6 mb-6">
+          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+            {/* Left Side - Title and Description */}
+            <div className="flex-1">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-white">Member Benefit Report</h1>
+              <p className="text-gray-300 text-sm sm:text-base mt-1">Comprehensive member statistics and benefits overview</p>
+              
+              {/* Action Buttons */}
+              <div className="flex flex-wrap gap-2 sm:gap-3 mt-3 sm:mt-4">
+                <button
+                  onClick={() => setShowProjectedShareModal(true)}
+                  className="px-3 sm:px-4 py-1.5 sm:py-2 bg-white text-gray-600 rounded-lg hover:bg-gray-50 shadow-md transition-all flex items-center gap-1.5 sm:gap-2 font-medium text-xs sm:text-sm"
+                >
+                  <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                  </svg>
+                  <span className="hidden sm:inline">Projected Share</span>
+                  <span className="sm:hidden">Project</span>
+                </button>
+                <button
+                  onClick={handlePrint}
+                  className="px-3 sm:px-4 py-1.5 sm:py-2 bg-white text-gray-600 rounded-lg hover:bg-gray-50 shadow-md transition-all flex items-center gap-1.5 sm:gap-2 font-medium text-xs sm:text-sm"
+                >
+                  <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                  </svg>
+                  Print
+                </button>
+                <button
+                  onClick={exportToCSV}
+                  className="px-3 sm:px-4 py-1.5 sm:py-2 bg-white text-gray-600 rounded-lg hover:bg-gray-50 shadow-md transition-all flex items-center gap-1.5 sm:gap-2 font-medium text-xs sm:text-sm"
+                >
+                  <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  Export
+                </button>
+              </div>
             </div>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowProjectedShareModal(true)}
-                className="px-5 py-2 bg-white text-gray-600 rounded-lg hover:bg-gray-50 shadow-md transition-all flex items-center gap-2 font-medium"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                </svg>
-                Projected Share
-              </button>
-              <button
-                onClick={handlePrint}
-                className="px-5 py-2 bg-white text-gray-600 rounded-lg hover:bg-gray-50 shadow-md transition-all flex items-center gap-2 font-medium"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                </svg>
-                Print Report
-              </button>
-              <button
-                onClick={exportToCSV}
-                className="px-5 py-2 bg-white text-gray-600 rounded-lg hover:bg-gray-50 shadow-md transition-all flex items-center gap-2 font-medium"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                Export CSV
-              </button>
+            
+            {/* Right Side - Cycle and Week Banner */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              {/* Current Cycle */}
+              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-3 sm:p-4 border border-white/20">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10 bg-blue-500/30 rounded-full flex items-center justify-center flex-shrink-0">
+                    <svg className="w-4 h-4 sm:w-5 sm:h-5 text-blue-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-gray-400 font-medium">Current Cycle</p>
+                    <p className="text-base sm:text-lg font-bold text-white">Cycle #2</p>
+                    <p className="text-xs text-gray-300 truncate">Dec 13 - Dec 12, 2026</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Current Week */}
+              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-3 sm:p-4 border border-white/20">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10 bg-green-500/30 rounded-full flex items-center justify-center flex-shrink-0">
+                    <svg className="w-4 h-4 sm:w-5 sm:h-5 text-green-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-gray-400 font-medium">Current Week</p>
+                    <p className="text-base sm:text-lg font-bold text-white">Week 9</p>
+                    <p className="text-xs text-gray-300 truncate">Feb 3 - Feb 9</p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -585,64 +623,69 @@ export default function MemberBenefitClient() {
 
             {/* Member Breakdown */}
             <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
-              <div className="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-4 border-b border-gray-200">
+              <div className="bg-gradient-to-r from-gray-50 to-gray-100 px-4 sm:px-6 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <h3 className="font-semibold text-gray-800 text-lg">Member Breakdown</h3>
+                <div className="text-sm text-gray-600">
+                  Showing {((currentPage - 1) * recordsPerPage) + 1} - {Math.min(currentPage * recordsPerPage, memberSummaries.length)} of {memberSummaries.length} members
+                </div>
               </div>
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-gray-200">
                   <thead className="bg-gradient-to-r from-gray-50 to-gray-100">
                     <tr>
-                      <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                      <th className="px-3 sm:px-6 py-3 sm:py-4 text-left text-[10px] sm:text-xs font-semibold text-gray-700 uppercase tracking-wider">
                         Member Name
                       </th>
-                      <th className="px-6 py-4 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                        Number of Shares
+                      <th className="px-3 sm:px-6 py-3 sm:py-4 text-center text-[10px] sm:text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                        Shares
                       </th>
-                      <th className="px-6 py-4 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                        Total Share Amount (RWF)
+                      <th className="px-3 sm:px-6 py-3 sm:py-4 text-right text-[10px] sm:text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                        Share Amt
                       </th>
-                      <th className="px-6 py-4 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                        Total Contribution (RWF)
+                      <th className="px-3 sm:px-6 py-3 sm:py-4 text-right text-[10px] sm:text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                        Contribution
                       </th>
-                      <th className="px-6 py-4 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                        Total Payout (RWF)
+                      <th className="px-3 sm:px-6 py-3 sm:py-4 text-right text-[10px] sm:text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                        Payout
                       </th>
-                      <th className="px-6 py-4 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                        Paid Double Rate (RWF)
+                      <th className="px-3 sm:px-6 py-3 sm:py-4 text-right text-[10px] sm:text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                        Double Rate
                       </th>
-                      <th className="px-6 py-4 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                        Paid Penalties (RWF)
+                      <th className="px-3 sm:px-6 py-3 sm:py-4 text-right text-[10px] sm:text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                        Penalties
                       </th>
-                      <th className="px-6 py-4 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                        Share by Contribution (RWF)
+                      <th className="px-3 sm:px-6 py-3 sm:py-4 text-right text-[10px] sm:text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                        Share by Contrib
                       </th>
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {memberSummaries.map((member, idx) => (
+                    {memberSummaries
+                      .slice((currentPage - 1) * recordsPerPage, currentPage * recordsPerPage)
+                      .map((member, idx) => (
                       <tr key={member.memberId} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-xs sm:text-sm font-medium text-gray-900">
                           {member.fullName}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-center font-semibold text-gray-900">
+                        <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-xs sm:text-sm text-center font-semibold text-gray-900">
                           {member.numberOfShares}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-gray-900">
+                        <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-xs sm:text-sm text-right font-medium text-gray-900">
                           {(member.totalShareAmount || 0).toLocaleString()}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-blue-600">
+                        <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-xs sm:text-sm text-right font-medium text-blue-600">
                           {(member.totalContribution || 0).toLocaleString()}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-green-600">
+                        <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-xs sm:text-sm text-right font-medium text-green-600">
                           {(member.totalPayout || 0).toLocaleString()}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-indigo-600">
+                        <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-xs sm:text-sm text-right font-medium text-indigo-600">
                           {(member.paidDoubleRate || 0).toLocaleString()}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-red-600">
+                        <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-xs sm:text-sm text-right font-medium text-red-600">
                           {(member.paidPenalties || 0).toLocaleString()}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-purple-600">
+                        <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-xs sm:text-sm text-right font-medium text-purple-600">
                           {(member.shareByContribution || 0).toLocaleString()}
                         </td>
                       </tr>
@@ -657,147 +700,100 @@ export default function MemberBenefitClient() {
                     <p className="mt-4 text-lg font-medium">No member data found</p>
                     <p className="mt-2 text-sm">Member statistics will appear here once data is available.</p>
                   </div>
-                )}              </div>
+                )}
+              </div>
+              
+              {/* Pagination */}
+              {memberSummaries.length > recordsPerPage && (
+                <div className="bg-gray-50 px-4 sm:px-6 py-3 sm:py-4 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className="text-xs sm:text-sm text-gray-600">
+                    Page {currentPage} of {Math.ceil(memberSummaries.length / recordsPerPage)}
+                  </div>
+                  <div className="flex items-center gap-1 sm:gap-2">
+                    <button
+                      onClick={() => setCurrentPage(1)}
+                      disabled={currentPage === 1}
+                      className="px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      First
+                    </button>
+                    <button
+                      onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                      disabled={currentPage === 1}
+                      className="px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                      </svg>
+                    </button>
+                    
+                    {/* Page Numbers */}
+                    <div className="hidden sm:flex items-center gap-1">
+                      {Array.from({ length: Math.ceil(memberSummaries.length / recordsPerPage) }, (_, i) => i + 1)
+                        .filter(page => {
+                          const totalPages = Math.ceil(memberSummaries.length / recordsPerPage);
+                          if (totalPages <= 5) return true;
+                          if (page === 1 || page === totalPages) return true;
+                          if (Math.abs(page - currentPage) <= 1) return true;
+                          return false;
+                        })
+                        .map((page, idx, arr) => (
+                          <React.Fragment key={page}>
+                            {idx > 0 && arr[idx - 1] !== page - 1 && (
+                              <span className="px-1 text-gray-400">...</span>
+                            )}
+                            <button
+                              onClick={() => setCurrentPage(page)}
+                              className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                                currentPage === page
+                                  ? 'bg-gray-700 text-white'
+                                  : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50'
+                              }`}
+                            >
+                              {page}
+                            </button>
+                          </React.Fragment>
+                        ))}
+                    </div>
+                    
+                    {/* Mobile page indicator */}
+                    <span className="sm:hidden px-3 py-1.5 text-xs font-medium text-gray-700 bg-gray-100 rounded-lg">
+                      {currentPage} / {Math.ceil(memberSummaries.length / recordsPerPage)}
+                    </span>
+                    
+                    <button
+                      onClick={() => setCurrentPage(prev => Math.min(prev + 1, Math.ceil(memberSummaries.length / recordsPerPage)))}
+                      disabled={currentPage === Math.ceil(memberSummaries.length / recordsPerPage)}
+                      className="px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </button>
+                    <button
+                      onClick={() => setCurrentPage(Math.ceil(memberSummaries.length / recordsPerPage))}
+                      disabled={currentPage === Math.ceil(memberSummaries.length / recordsPerPage)}
+                      className="px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Last
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
       </div>
 
       {/* Projected Share Amount Modal */}
-      {showProjectedShareModal && (() => {
-        const totalShareAmount = memberSummaries.reduce((sum, m) => sum + (m.totalShareAmount || 0), 0);
-        const totalPaidDoubleRate = memberSummaries.reduce((sum, m) => sum + (m.paidDoubleRate || 0), 0);
-        const totalPaidPenalties = memberSummaries.reduce((sum, m) => sum + (m.paidPenalties || 0), 0);
-        const totalShareByContribution = memberSummaries.reduce((sum, m) => sum + (m.shareByContribution || 0), 0);
-        const totalContributions = memberSummaries.reduce((sum, m) => sum + (m.totalContribution || 0), 0);
-        const totalPayouts = memberSummaries.reduce((sum, m) => sum + (m.totalPayout || 0), 0);
-        const totalShares = memberSummaries.reduce((sum, m) => sum + (m.numberOfShares || 0), 0);
-        
-        const totalAssets = totalShareAmount + totalPaidDoubleRate + totalPaidPenalties + totalShareByContribution + totalIncome + bankBalance;
-        const totalLiabilities = totalContributions + totalPayouts + totalExpenses;
-        const netValue = totalAssets - totalLiabilities;
-        const projectedShareAmount = totalShares > 0 ? netValue / totalShares : 0;
-
-        return (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
-              <div className="bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 text-white p-6 rounded-t-2xl">
-                <h2 className="text-2xl font-bold">📈 Projected Share Amount Calculation</h2>
-                <p className="text-emerald-100 text-sm mt-1">Detailed breakdown of the formula and values</p>
-              </div>
-
-              <div className="p-6 space-y-6">
-                {/* Formula */}
-                <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                  <h3 className="font-bold text-gray-700 mb-2">Formula:</h3>
-                  <div className="text-sm text-gray-600 font-mono">
-                    <div>Projected Share Amount = (Total Assets - Total Liabilities) / Total Shares</div>
-                    <div className="mt-2 text-xs">
-                      Where:<br />
-                      • Total Assets = Total Share Amount + Paid Double Rate + Paid Penalties + Total Share by Contribution + Total Income + Bank Balance<br />
-                      • Total Liabilities = Total Contributions + Total Payouts + Total Expenses
-                    </div>
-                  </div>
-                </div>
-
-                {/* Assets */}
-                <div>
-                  <h3 className="font-bold text-emerald-700 mb-3 text-lg">Assets (Positive Values)</h3>
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center p-3 bg-emerald-50 rounded-lg">
-                      <span className="text-gray-700">Total Share Amount</span>
-                      <span className="font-semibold text-emerald-700">{totalShareAmount.toLocaleString()} RWF</span>
-                    </div>
-                    <div className="flex justify-between items-center p-3 bg-emerald-50 rounded-lg">
-                      <span className="text-gray-700">Paid Double Rate</span>
-                      <span className="font-semibold text-emerald-700">{totalPaidDoubleRate.toLocaleString()} RWF</span>
-                    </div>
-                    <div className="flex justify-between items-center p-3 bg-emerald-50 rounded-lg">
-                      <span className="text-gray-700">Paid Penalties</span>
-                      <span className="font-semibold text-emerald-700">{totalPaidPenalties.toLocaleString()} RWF</span>
-                    </div>
-                    <div className="flex justify-between items-center p-3 bg-emerald-50 rounded-lg">
-                      <span className="text-gray-700">Total Share by Contribution</span>
-                      <span className="font-semibold text-emerald-700">{totalShareByContribution.toLocaleString()} RWF</span>
-                    </div>
-                    <div className="flex justify-between items-center p-3 bg-emerald-50 rounded-lg">
-                      <span className="text-gray-700">Total Income</span>
-                      <span className="font-semibold text-emerald-700">{totalIncome.toLocaleString()} RWF</span>
-                    </div>
-                    <div className="flex justify-between items-center p-3 bg-emerald-50 rounded-lg">
-                      <span className="text-gray-700">Bank Balance</span>
-                      <span className="font-semibold text-emerald-700">{bankBalance.toLocaleString()} RWF</span>
-                    </div>
-                    <div className="flex justify-between items-center p-3 bg-emerald-100 rounded-lg border-2 border-emerald-300">
-                      <span className="font-bold text-gray-800">Total Assets</span>
-                      <span className="font-bold text-emerald-800 text-lg">{totalAssets.toLocaleString()} RWF</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Liabilities */}
-                <div>
-                  <h3 className="font-bold text-red-700 mb-3 text-lg">Liabilities (Negative Values)</h3>
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center p-3 bg-red-50 rounded-lg">
-                      <span className="text-gray-700">Total Contributions</span>
-                      <span className="font-semibold text-red-700">{totalContributions.toLocaleString()} RWF</span>
-                    </div>
-                    <div className="flex justify-between items-center p-3 bg-red-50 rounded-lg">
-                      <span className="text-gray-700">Total Payouts</span>
-                      <span className="font-semibold text-red-700">{totalPayouts.toLocaleString()} RWF</span>
-                    </div>
-                    <div className="flex justify-between items-center p-3 bg-red-50 rounded-lg">
-                      <span className="text-gray-700">Total Expenses</span>
-                      <span className="font-semibold text-red-700">{totalExpenses.toLocaleString()} RWF</span>
-                    </div>
-                    <div className="flex justify-between items-center p-3 bg-red-100 rounded-lg border-2 border-red-300">
-                      <span className="font-bold text-gray-800">Total Liabilities</span>
-                      <span className="font-bold text-red-800 text-lg">{totalLiabilities.toLocaleString()} RWF</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Net Value */}
-                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-4 border-2 border-blue-300">
-                  <div className="flex justify-between items-center">
-                    <span className="font-bold text-gray-800 text-lg">Net Value (Assets - Liabilities)</span>
-                    <span className="font-bold text-blue-800 text-xl">{netValue.toLocaleString()} RWF</span>
-                  </div>
-                </div>
-
-                {/* Total Shares */}
-                <div className="bg-purple-50 rounded-lg p-4 border-2 border-purple-300">
-                  <div className="flex justify-between items-center">
-                    <span className="font-bold text-gray-800 text-lg">Total Shares</span>
-                    <span className="font-bold text-purple-800 text-xl">{totalShares.toLocaleString()}</span>
-                  </div>
-                </div>
-
-                {/* Final Result */}
-                <div className="bg-gradient-to-r from-emerald-100 to-teal-100 rounded-xl p-6 border-4 border-emerald-400 shadow-lg">
-                  <div className="text-center">
-                    <div className="text-sm text-emerald-700 uppercase font-bold mb-2 tracking-wide">Projected Share Amount</div>
-                    <div className="text-4xl font-bold text-emerald-900 mb-2">
-                      {projectedShareAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} RWF
-                    </div>
-                    <div className="text-xs text-emerald-600">Per share value projection</div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-gray-50 p-4 rounded-b-2xl flex justify-end">
-                <button
-                  onClick={() => setShowProjectedShareModal(false)}
-                  className="bg-gray-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-gray-700 transition-colors"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      <ProjectedShareModal
+        isOpen={showProjectedShareModal}
+        onClose={() => setShowProjectedShareModal(false)}
+        memberSummaries={memberSummaries}
+        totalIncome={totalIncome}
+        totalExpenses={totalExpenses}
+        bankBalance={bankBalance}
+      />
     </DashboardLayout>
   );
 }

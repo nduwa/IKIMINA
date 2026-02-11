@@ -29,7 +29,7 @@ export async function PATCH(
             ikiminaId: true,
           },
         },
-        season: {
+        cycle: {
           select: {
             id: true,
             name: true,
@@ -63,10 +63,10 @@ export async function PATCH(
         }
       }
 
-      // Verify member belongs to the same IKIMINA as the season
-      if (share.season && member.ikiminaId !== share.season.ikiminaId) {
+      // Verify member belongs to the same IKIMINA as the cycle
+      if (share.cycle && member.ikiminaId !== share.cycle.ikiminaId) {
         return NextResponse.json(
-          { error: "Member must belong to the same IKIMINA as the season" },
+          { error: "Member must belong to the same IKIMINA as the cycle" },
           { status: 400 }
         )
       }
@@ -104,7 +104,7 @@ export async function PATCH(
               isActive: true,
             },
           },
-          season: {
+          cycle: {
             select: {
               id: true,
               name: true,

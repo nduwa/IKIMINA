@@ -1,7 +1,6 @@
 "use client"
 
 import DashboardLayout from "@/components/DashboardLayout"
-import CurrentCycleWeekBanner from "@/components/CurrentCycleWeekBanner"
 import { useSession } from "next-auth/react"
 import { ikiminaMenuItems } from "@/lib/ikimina-menu"
 import { useEffect, useState } from "react"
@@ -212,15 +211,52 @@ export default function IkiminaDashboardClient() {
   return (
     <DashboardLayout menuItems={ikiminaMenuItems}>
       <div className="p-3 sm:p-4 md:p-6 lg:p-8 max-w-8xl mx-auto">
-        {/* Current Cycle/Week Banner */}
-        <CurrentCycleWeekBanner />
-        
-        {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-600 rounded-2xl shadow-xl p-6 mb-6 text-white">
-          <h1 className="text-3xl font-bold mb-2">IKIMINA Dashboard</h1>
-          <p className="text-blue-100">
-            Welcome, {session?.user?.name}! Here's an overview of your IKIMINA operations.
-          </p>
+        {/* Header with integrated Cycle/Week Banner */}
+        <div className="bg-gradient-to-r from-gray-700 via-gray-600 to-gray-700 rounded-2xl shadow-xl p-4 sm:p-6 mb-6 text-white">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            {/* Left Side - Title and Welcome */}
+            <div className="flex-1 min-w-0">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-bold mb-1 sm:mb-2">IKIMINA Dashboard</h1>
+              <p className="text-gray-300 text-sm sm:text-base">
+                Welcome, {session?.user?.name}! Here's an overview of your IKIMINA operations.
+              </p>
+            </div>
+            
+            {/* Right Side - Cycle and Week Banner */}
+            <div className="flex flex-row gap-2 sm:gap-3 flex-shrink-0">
+              {/* Current Cycle */}
+              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-2.5 sm:p-3 md:p-4 border border-white/20 flex-1 md:flex-initial">
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 bg-blue-500/30 rounded-full flex items-center justify-center flex-shrink-0">
+                    <svg className="w-4 h-4 sm:w-5 sm:h-5 text-blue-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[10px] sm:text-xs text-gray-400 font-medium">Current Cycle</p>
+                    <p className="text-sm sm:text-base md:text-lg font-bold text-white">Cycle #2</p>
+                    <p className="text-[10px] sm:text-xs text-gray-300 truncate">Dec 13 - Dec 12, 2026</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Current Week */}
+              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-2.5 sm:p-3 md:p-4 border border-white/20 flex-1 md:flex-initial">
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 bg-green-500/30 rounded-full flex items-center justify-center flex-shrink-0">
+                    <svg className="w-4 h-4 sm:w-5 sm:h-5 text-green-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[10px] sm:text-xs text-gray-400 font-medium">Current Week</p>
+                    <p className="text-sm sm:text-base md:text-lg font-bold text-white">Week 9</p>
+                    <p className="text-[10px] sm:text-xs text-gray-300 truncate">Feb 3 - Feb 9</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Stats Grid */}
@@ -346,70 +382,70 @@ export default function IkiminaDashboardClient() {
             </div>
 
             {/* Current Week & Upcoming */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mb-6">
               {/* Current Week/Cycle */}
-              <div className="bg-white rounded-xl shadow-lg p-6 border-t-4 border-indigo-500">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-bold text-gray-800">Current Cycle</h3>
+              <div className="bg-white rounded-xl shadow-lg p-4 sm:p-6 border-t-4 border-indigo-500">
+                <div className="flex items-center justify-between mb-3 sm:mb-4">
+                  <h3 className="text-base sm:text-lg font-bold text-gray-800">Current Cycle</h3>
                   {stats?.cycles.active && (
-                    <span className="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-full">
+                    <span className="px-2 sm:px-3 py-1 bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-full">
                       Active
                     </span>
                   )}
                 </div>
                 {stats?.currentWeek ? (
-                  <div className="space-y-4">
-                    <div className="bg-indigo-50 rounded-lg p-4">
-                      <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-3 sm:space-y-4">
+                    <div className="bg-indigo-50 rounded-lg p-3 sm:p-4">
+                      <div className="grid grid-cols-2 gap-2 sm:gap-4">
                         <div>
-                          <p className="text-xs text-indigo-600 uppercase font-semibold mb-1">Cycle Number</p>
-                          <p className="text-2xl font-bold text-indigo-900">{stats.currentWeek.cycleNumber}</p>
+                          <p className="text-[10px] sm:text-xs text-indigo-600 uppercase font-semibold mb-1">Cycle Number</p>
+                          <p className="text-xl sm:text-2xl font-bold text-indigo-900">{stats.currentWeek.cycleNumber}</p>
                         </div>
                         <div>
-                          <p className="text-xs text-indigo-600 uppercase font-semibold mb-1">Week Number</p>
-                          <p className="text-2xl font-bold text-indigo-900">{stats.currentWeek.weekNumber}</p>
+                          <p className="text-[10px] sm:text-xs text-indigo-600 uppercase font-semibold mb-1">Week Number</p>
+                          <p className="text-xl sm:text-2xl font-bold text-indigo-900">{stats.currentWeek.weekNumber}</p>
                         </div>
                       </div>
                     </div>
                     
-                    <div>
-                      <div className="flex justify-between items-center mb-2">
-                        <span className="text-sm text-gray-600">Contributions Progress</span>
-                        <span className="text-sm font-semibold text-gray-900">
+                    <div className="bg-gray-50 rounded-lg p-2.5 sm:p-3 md:p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5 sm:mb-2">
+                        <span className="text-[10px] sm:text-xs md:text-sm text-gray-600 font-medium">Contributions Progress</span>
+                        <span className="text-[10px] sm:text-xs md:text-sm font-bold text-indigo-700 bg-indigo-100 px-1.5 sm:px-2 py-0.5 rounded">
                           {stats.currentWeek.contributionsReceived} / {stats.currentWeek.expectedContributions}
                         </span>
                       </div>
-                      <div className="w-full bg-gray-200 rounded-full h-3">
+                      <div className="w-full bg-gray-200 rounded-full h-1.5 sm:h-2 md:h-3 overflow-hidden">
                         <div
-                          className="bg-gradient-to-r from-indigo-500 to-purple-500 h-3 rounded-full transition-all"
+                          className="bg-gradient-to-r from-indigo-500 to-purple-500 h-full rounded-full transition-all duration-300"
                           style={{
                             width: `${(stats.currentWeek.contributionsReceived / stats.currentWeek.expectedContributions) * 100}%`,
                           }}
                         ></div>
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">
+                      <p className="text-[9px] sm:text-[10px] md:text-xs text-gray-500 mt-1 sm:mt-1.5">
                         {Math.round((stats.currentWeek.contributionsReceived / stats.currentWeek.expectedContributions) * 100)}% collected
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="bg-gray-50 rounded-lg p-3">
-                        <p className="text-xs text-gray-600 mb-1">Start Date</p>
-                        <p className="text-sm font-semibold text-gray-900">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                      <div className="bg-gray-50 rounded-lg p-2 sm:p-3">
+                        <p className="text-[10px] sm:text-xs text-gray-600 mb-1">Start Date</p>
+                        <p className="text-xs sm:text-sm font-semibold text-gray-900">
                           {new Date(stats.currentWeek.startDate).toLocaleDateString()}
                         </p>
                       </div>
-                      <div className="bg-gray-50 rounded-lg p-3">
-                        <p className="text-xs text-gray-600 mb-1">End Date</p>
-                        <p className="text-sm font-semibold text-gray-900">
+                      <div className="bg-gray-50 rounded-lg p-2 sm:p-3">
+                        <p className="text-[10px] sm:text-xs text-gray-600 mb-1">End Date</p>
+                        <p className="text-xs sm:text-sm font-semibold text-gray-900">
                           {new Date(stats.currentWeek.endDate).toLocaleDateString()}
                         </p>
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="text-center py-12">
-                    <svg className="w-16 h-16 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <div className="text-center py-8 sm:py-12">
+                    <svg className="w-12 h-12 sm:w-16 sm:h-16 text-gray-300 mx-auto mb-2 sm:mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
                     <p className="text-gray-500 font-medium">No active cycle</p>

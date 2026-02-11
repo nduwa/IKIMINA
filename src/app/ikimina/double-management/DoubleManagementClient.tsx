@@ -6,6 +6,16 @@ import DashboardLayout from "@/components/DashboardLayout"
 import CurrentCycleWeekBanner from "@/components/CurrentCycleWeekBanner"
 import { ikiminaMenuItems } from "@/lib/ikimina-menu"
 import { showSuccess, showError } from "@/lib/toast"
+import { isRefundAllowed } from "@/lib/week-utils"
+import {
+  RequestDoubleModal,
+  ApprovalModal,
+  RejectModal,
+  RefundModal,
+  DenyAllModal,
+  ApproveAllByReferenceModal,
+  ReportModal,
+} from "@/components/IKIMINA/double-management"
 
 interface Member {
   id: string
@@ -18,6 +28,7 @@ interface Share {
   id: string
   shareNumber: number
   member: Member | null
+  isPaidOut: boolean
 }
 
 interface DoublePayout {
@@ -733,23 +744,32 @@ export default function DoubleManagementClient() {
       // Fetch member's financial status
       fetchMemberFinancialStatus(selectedMemberId)
       
+      // Show all shares for the selected member (including paid-out ones)
+      // The modal will handle disabling paid-out shares
       const filteredShares = shares.filter((s) => {
         if (!s.member || s.member.id !== selectedMemberId) return false
-        
-        // Check if share has been paid out in the active cycle (any payout type)
-        const hasPayoutInActiveCycle = payouts.some(p => 
-          p.share?.id === s.id && p.cycle?.id === activeCycle.id
-        )
-        if (hasPayoutInActiveCycle) return false
-        
         return true
       })
 
       setMemberShares(filteredShares)
       
-      // Reset selected shares if newly filtered member shares do not include them
+      // Reset selected shares if they are paid out or no longer available
       setSelectedShareIds(prevSelected => 
-        prevSelected.filter(id => filteredShares.some(s => s.id === id))
+        prevSelected.filter(id => {
+          const share = filteredShares.find(s => s.id === id)
+          if (!share) return false
+          
+          // Remove from selection if paid out
+          if (share.isPaidOut) return false
+          
+          // Remove from selection if has payout in active cycle
+          const hasPayoutInActiveCycle = payouts.some(p => 
+            p.share?.id === share.id && p.cycle?.id === activeCycle.id
+          )
+          if (hasPayoutInActiveCycle) return false
+          
+          return true
+        })
       )
     }
   }, [selectedMemberId, activeCycle, shares, payouts])
@@ -879,14 +899,15 @@ export default function DoubleManagementClient() {
     }
   }
 
-  const handleApprovalSubmit = async () => {
-    if (!selectedDoubleRate) {
+  const handleApprovalSubmit = async (doubleRate: string) => {
+    if (!doubleRate) {
       showError("Please select a double rate")
       return
     }
 
     try {
       setLoading(true)
+      const rate = JSON.parse(doubleRate)
       
       if (approvalMode === 'single' && approvalRequestId) {
         await fetch(`/api/double-purchases/${approvalRequestId}`, {
@@ -894,7 +915,7 @@ export default function DoubleManagementClient() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ 
             status: "APPROVED",
-            doubleRateAmount: Number(selectedDoubleRate)
+            doubleRate: rate
           }),
         })
       } else if (approvalMode === 'bulk' && approvalReferenceNumber) {
@@ -909,7 +930,7 @@ export default function DoubleManagementClient() {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ 
                 status: "APPROVED",
-                doubleRateAmount: Number(selectedDoubleRate)
+                doubleRate: rate
               }),
             })
           )
@@ -990,14 +1011,15 @@ export default function DoubleManagementClient() {
     }
   }
 
-  const handleApproveAllByReferenceSubmit = async () => {
-    if (!selectedDoubleRate) {
+  const handleApproveAllByReferenceSubmit = async (doubleRate: string) => {
+    if (!doubleRate) {
       showError("Please select a double rate")
       return
     }
 
     try {
       setLoading(true)
+      const rate = JSON.parse(doubleRate)
 
       if (approveAllReferenceNumber) {
         const referenceRequests = doubleRequests.filter(
@@ -1011,7 +1033,7 @@ export default function DoubleManagementClient() {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ 
                 status: "APPROVED",
-                doubleRateAmount: Number(selectedDoubleRate)
+                doubleRate: rate
               }),
             })
           )
@@ -1039,7 +1061,7 @@ export default function DoubleManagementClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
           status: "REJECTED",
-          reason,
+          rejectionReason: reason,
         }),
       })
 
@@ -1063,18 +1085,18 @@ export default function DoubleManagementClient() {
     }
   }
 
-  const handleSubmitRejection = async () => {
-    if (!rejectReason.trim()) {
+  const handleSubmitRejection = async (reason: string) => {
+    if (!reason.trim()) {
       showError("Please provide a rejection reason")
       return
     }
 
     if (rejectMode === 'bulk' && rejectReferenceNumber) {
-      await handleDenyAllByReference(rejectReferenceNumber, rejectReason)
+      await handleDenyAllByReference(rejectReferenceNumber, reason)
     } else if (rejectMode === 'single' && rejectRequestId) {
-      await handleRejectRequest(rejectRequestId, rejectReason)
+      await handleRejectRequest(rejectRequestId, reason)
     } else if (rejectMode === 'bulk' && rejectMemberId) {
-      await handleDenyAllForMember(rejectMemberId, rejectReason)
+      await handleDenyAllForMember(rejectMemberId, reason)
     }
 
     setShowRejectModal(false)
@@ -1163,7 +1185,7 @@ export default function DoubleManagementClient() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ 
             status: "REJECTED",
-            reason,
+            rejectionReason: reason,
           }),
         })
       )
@@ -1586,7 +1608,13 @@ export default function DoubleManagementClient() {
     }
   }
 
-  const openRejectModal = (id: string) => console.log("Open reject modal for request ID:", id);
+  const openRejectModal = (id: string) => {
+    setRejectRequestId(id)
+    setRejectMode('single')
+    setRejectReason("")
+    setRejectReferenceNumber(null)
+    setShowRejectModal(true)
+  }
   
   const openApprovalModal = (id: string) => {
     setApprovalRequestId(id)
@@ -1595,7 +1623,13 @@ export default function DoubleManagementClient() {
     setShowApprovalModal(true)
   }
   
-  const openDenyAllByReference = (referenceNumber: string) => console.log("Deny all requests by reference number:", referenceNumber);
+  const openDenyAllByReference = (referenceNumber: string) => {
+    setRejectReferenceNumber(referenceNumber)
+    setRejectMode('bulk')
+    setRejectReason("")
+    setRejectRequestId(null)
+    setShowRejectModal(true)
+  }
   
   const openApproveAllByReference = (referenceNumber: string) => {
     setApprovalReferenceNumber(referenceNumber)
@@ -1747,6 +1781,8 @@ export default function DoubleManagementClient() {
                         const totalAmount = requests.reduce((sum, r) => sum + r.cost, 0)
                         const pendingAmount = pendingRequests.reduce((sum, r) => sum + r.cost, 0)
                         const approvedAmount = approvedRequests.reduce((sum, r) => sum + r.cost, 0)
+                        const approvedDoubleRateAmount = approvedRequests.reduce((sum, r) => sum + (r.doubleRateAmount || 0), 0)
+                        const approvedRateNames = [...new Set(approvedRequests.map(r => r.doubleRateName).filter(Boolean))].join(', ')
                         const rejectedAmount = rejectedRequests.reduce((sum, r) => sum + r.cost, 0)
                         const shareNumbers = requests.map(r => r.share.shareNumber).sort((a, b) => a - b).join(', ')
                         const primaryStatus = requests[0].status
@@ -1795,7 +1831,7 @@ export default function DoubleManagementClient() {
                             
                             {/* State - Combined Pending/Approved/Rejected */}
                             <td className="px-4 py-3">
-                              <div className="flex items-center justify-center gap-3">
+                              <div className="flex flex-col items-center justify-center gap-2">
                                 {pendingAmount > 0 && (
                                   <div className="flex items-center gap-1">
                                     <span className="text-xs font-bold text-yellow-700">P:</span>
@@ -1803,9 +1839,20 @@ export default function DoubleManagementClient() {
                                   </div>
                                 )}
                                 {approvedAmount > 0 && (
-                                  <div className="flex items-center gap-1">
-                                    <span className="text-xs font-bold text-green-700">A:</span>
-                                    <span className="text-xs font-semibold text-green-800">{approvedAmount.toLocaleString()}</span>
+                                  <div className="flex flex-col items-center gap-0.5">
+                                    <div className="flex items-center gap-1">
+                                      <span className="text-xs font-bold text-green-700">A:</span>
+                                      <span className="text-xs font-semibold text-green-800">{approvedAmount.toLocaleString()}</span>
+                                    </div>
+                                    {approvedDoubleRateAmount > 0 && (
+                                      <div className="flex items-center gap-1">
+                                        <span className="text-xs font-bold text-blue-700">Rate:</span>
+                                        <span className="text-xs font-semibold text-blue-800">{approvedDoubleRateAmount.toLocaleString()}</span>
+                                      </div>
+                                    )}
+                                    {approvedRateNames && (
+                                      <div className="text-xs text-gray-600 italic">{approvedRateNames}</div>
+                                    )}
                                   </div>
                                 )}
                                 {rejectedAmount > 0 && (
@@ -1827,7 +1874,7 @@ export default function DoubleManagementClient() {
                                         if (pendingRequests.length === 1) {
                                           openApprovalModal(pendingRequests[0].id)
                                         } else {
-                                          handleApproveAllByReference(referenceNumber)
+                                          openApproveAllByReference(referenceNumber)
                                         }
                                       }}
                                       disabled={loading}
@@ -1865,6 +1912,24 @@ export default function DoubleManagementClient() {
                                   const paidApprovedRequests = approvedRequests.filter(request => 
                                     payouts.some(p => p.share?.id === request.share.id && activeCycle && p.cycle?.id === activeCycle.id)
                                   )
+                                  
+                                  // Check if refund is allowed based on 5-day rule
+                                  // Get the earliest payout date for this reference's approved requests
+                                  const paidPayouts = paidApprovedRequests
+                                    .map(request => payouts.find(p => p.share?.id === request.share.id && activeCycle && p.cycle?.id === activeCycle.id))
+                                    .filter(p => p !== undefined)
+                                  
+                                  const earliestPaidAt = paidPayouts.length > 0 
+                                    ? new Date(Math.min(...paidPayouts.map(p => new Date(p.paidAt).getTime())))
+                                    : null
+                                  
+                                  // Check if user is admin (SUPER_ADMIN, PACE_ADMIN, or IKIMINA_ADMIN)
+                                  const isAdmin = session?.user?.role === 'SUPER_ADMIN' || 
+                                                  session?.user?.role === 'PACE_ADMIN' || 
+                                                  session?.user?.role === 'IKIMINA_ADMIN'
+                                  
+                                  const canRefund = earliestPaidAt ? isRefundAllowed(earliestPaidAt, isAdmin) : true
+                                  
                                   return (
                                     <>
                                       {unpaidApprovedRequests.length > 0 && (
@@ -1883,9 +1948,13 @@ export default function DoubleManagementClient() {
                                       {paidApprovedRequests.length > 0 && (
                                         <button
                                           onClick={() => openRefundModal(member?.id || '', referenceNumber)}
-                                          disabled={loading}
-                                          className="px-2 py-1 bg-amber-600 text-white text-xs font-bold rounded hover:bg-amber-700 disabled:opacity-50 flex items-center gap-1 whitespace-nowrap"
-                                          title="Refund"
+                                          disabled={loading || !canRefund}
+                                          className={`px-2 py-1 text-white text-xs font-bold rounded flex items-center gap-1 whitespace-nowrap ${
+                                            canRefund 
+                                              ? 'bg-amber-600 hover:bg-amber-700 disabled:opacity-50' 
+                                              : 'bg-gray-400 cursor-not-allowed opacity-50'
+                                          }`}
+                                          title={canRefund ? "Refund" : "Refund not allowed after 5 days (Admin only)"}
                                         >
                                           <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
@@ -1907,24 +1976,78 @@ export default function DoubleManagementClient() {
                 
                 {/* Pagination Controls */}
                 {totalPages > 1 && (
-                  <div className="flex justify-center items-center gap-2 px-6 py-4 border-t border-gray-200 bg-gray-50">
-                    <button
-                      onClick={() => setPage(page - 1)}
-                      disabled={page === 1}
-                      className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 disabled:opacity-50 text-sm font-medium"
-                    >
-                      Previous
-                    </button>
-                    <span className="text-sm font-medium text-gray-700">
-                      Page {page} of {totalPages}
-                    </span>
-                    <button
-                      onClick={() => setPage(page + 1)}
-                      disabled={page === totalPages}
-                      className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 disabled:opacity-50 text-sm font-medium"
-                    >
-                      Next
-                    </button>
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-4 border-t border-gray-200 bg-gray-50">
+                    <div className="text-xs sm:text-sm text-gray-600">
+                      Showing {((page - 1) * pageSize) + 1} - {Math.min(page * pageSize, groups.length)} of {groups.length} requests
+                    </div>
+                    <div className="flex items-center gap-1 sm:gap-2">
+                      <button
+                        onClick={() => setPage(1)}
+                        disabled={page === 1}
+                        className="px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        First
+                      </button>
+                      <button
+                        onClick={() => setPage(page - 1)}
+                        disabled={page === 1}
+                        className="px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                        </svg>
+                      </button>
+                      
+                      {/* Page Numbers - Desktop */}
+                      <div className="hidden sm:flex items-center gap-1">
+                        {Array.from({ length: totalPages }, (_, i) => i + 1)
+                          .filter(p => {
+                            if (totalPages <= 5) return true;
+                            if (p === 1 || p === totalPages) return true;
+                            if (Math.abs(p - page) <= 1) return true;
+                            return false;
+                          })
+                          .map((p, idx, arr) => (
+                            <span key={p}>
+                              {idx > 0 && arr[idx - 1] !== p - 1 && (
+                                <span className="px-1 text-gray-400">...</span>
+                              )}
+                              <button
+                                onClick={() => setPage(p)}
+                                className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                                  page === p
+                                    ? 'bg-gray-700 text-white'
+                                    : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50'
+                                }`}
+                              >
+                                {p}
+                              </button>
+                            </span>
+                          ))}
+                      </div>
+                      
+                      {/* Mobile page indicator */}
+                      <span className="sm:hidden px-3 py-1.5 text-xs font-medium text-gray-700 bg-gray-100 rounded-lg">
+                        {page} / {totalPages}
+                      </span>
+                      
+                      <button
+                        onClick={() => setPage(page + 1)}
+                        disabled={page === totalPages}
+                        className="px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                        </svg>
+                      </button>
+                      <button
+                        onClick={() => setPage(totalPages)}
+                        disabled={page === totalPages}
+                        className="px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        Last
+                      </button>
+                    </div>
                   </div>
                 )}
               </>
@@ -1933,703 +2056,92 @@ export default function DoubleManagementClient() {
         </div>
 
         {/* Report Modal */}
-        {showReportModal && report && (() => {
-          const todayDate = new Date().toLocaleDateString('en-RW', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric'
-          })
-
-          return (
-            <div className="fixed inset-0 z-50 overflow-auto bg-black/60 flex items-start justify-center p-4 sm:p-6">
-              <div className="bg-gradient-to-br from-white to-gray-50 rounded-2xl shadow-2xl w-full max-w-6xl mx-auto my-8 relative">
-                {/* Header */}
-                <div className="sticky top-0 z-10 bg-gradient-to-r from-gray-600 to-gray-700 px-6 py-4 rounded-t-2xl border-b border-gray-800 flex justify-between items-center">
-                  <div>
-                    <h2 className="text-2xl font-bold text-white">Double Purchase Report</h2>
-                    <p className="text-gray-100 text-sm mt-1">{todayDate}</p>
-                  </div>
-                  <button
-                    onClick={() => setShowReportModal(false)}
-                    className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-2 transition-colors"
-                  >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </div>
-
-                {/* Body */}
-                <div className="p-6 space-y-6">
-                  {/* Summary Cards */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                    <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-4 shadow-lg border-2 border-blue-300">
-                      <div className="text-2xl font-extrabold text-blue-900">{report?.summary.totalRequests}</div>
-                      <div className="text-blue-800 text-sm font-bold mt-1">Total Requests</div>
-                    </div>
-                    <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-xl p-4 shadow-lg border-2 border-indigo-300">
-                      <div className="text-2xl font-extrabold text-indigo-900">{report?.summary.totalCost.toLocaleString()} </div>
-                      <div className="text-indigo-800 text-sm font-bold mt-1">Total Cost (RWF)</div>
-                    </div>
-                    <div className="bg-gradient-to-br from-teal-50 to-teal-100 rounded-xl p-4 shadow-lg border-2 border-teal-300">
-                      <div className="text-2xl font-extrabold text-teal-900">{report?.summary.totalDoubleRateAmount.toLocaleString()} </div>
-                      <div className="text-teal-800 text-sm font-bold mt-1">Total Double Rate (RWF)</div>
-                    </div>
-                    <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-4 shadow-lg border-2 border-green-300">
-                      <div className="text-2xl font-extrabold text-green-900">{report?.summary.paidAmount.toLocaleString()} </div>
-                      <div className="text-green-800 text-sm font-bold mt-1">Total Paid (RWF)</div>
-                    </div>
-                  </div>
-
-                  {/* Member Statistics Table */}
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Member Statistics</h3>
-                    <div className="overflow-x-auto">
-                      <table className="w-full">
-                        <thead>
-                          <tr className="bg-gradient-to-r from-gray-100 to-gray-200">
-                            <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Member</th>
-                            <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700">Requests</th>
-                            <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700">Pending</th>
-                            <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700">Approved</th>
-                            <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700">Rejected</th>
-                            <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700">Paid Out</th>
-                            <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700">Total Cost</th>
-                            <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700">Double Rate</th>
-                            <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700">Paid Amount</th>
-                            <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700">Shares</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {report?.memberStats.map((stat, index) => (
-                            <tr key={index} className="border-b border-gray-200 hover:bg-gray-50">
-                              <td className="px-4 py-3 text-sm font-medium text-gray-900">
-                                {stat.member.fullName}
-                              </td>
-                              <td className="px-4 py-3 text-sm text-center font-bold text-gray-900">
-                                {stat.totalRequests}
-                              </td>
-                              <td className="px-4 py-3 text-sm text-center">
-                                <span className="px-2 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">
-                                  {stat.pending}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-sm text-center">
-                                <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">
-                                  {stat.approved}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-sm text-center">
-                                <span className="px-2 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">
-                                  {stat.rejected}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-sm text-center">
-                                <span className="px-2 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800">
-                                  {stat.paidOut}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-sm text-right font-bold text-gray-900">
-                                {stat.totalCost.toLocaleString()}
-                              </td>
-                              <td className="px-4 py-3 text-sm text-right font-bold text-blue-700">
-                                {stat.doubleRateAmount.toLocaleString()}
-                              </td>
-                              <td className="px-4 py-3 text-sm text-right font-bold text-teal-700">
-                                {stat.paidAmount.toLocaleString()}
-                              </td>
-                              <td className="px-4 py-3 text-sm text-center font-semibold text-gray-900">
-                                {stat.shares.length}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Footer */}
-                <div className="sticky bottom-0 bg-gray-50 px-6 py-4 rounded-b-2xl border-t border-gray-200">
-                  <div className="flex justify-between items-center">
-                    <div className="text-sm text-gray-600">
-                      {report?.summary.totalRequests} total requests • {report?.summary.totalCost.toLocaleString()} RWF total cost
-                    </div>
-                    <div className="flex gap-3">
-                      <button
-                        onClick={() => setShowReportModal(false)}
-                        className="px-5 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-                      >
-                        Close
-                      </button>
-                      <button
-                        onClick={handlePrintReport}
-                        className="px-5 py-2 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg hover:from-blue-700 hover:to-blue-800 shadow-md transition-all flex items-center gap-2 font-medium"
-                      >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-                        </svg>
-                        Print Report
-                      </button>
-                      <button
-                        onClick={() => {
-                          exportReportToCSV()
-                          setShowReportModal(false)
-                        }}
-                        className="px-5 py-2 bg-gradient-to-r from-gray-600 to-gray-700 text-white rounded-lg hover:from-gray-700 hover:to-gray-800 shadow-md transition-all flex items-center gap-2 font-medium"
-                      >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                        Export CSV
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )
-        })()}
+        <ReportModal
+          isOpen={showReportModal && !!report}
+          report={report}
+          activeCycle={activeCycle}
+          onClose={() => setShowReportModal(false)}
+          onPrint={handlePrintReport}
+          onExportCSV={() => {
+            exportReportToCSV()
+            setShowReportModal(false)
+          }}
+        />
 
         {/* Modals */}
         
         {/* Request Double Modal */}
-        {showRequestModal && (
-          <div className="fixed inset-0 z-50 overflow-auto bg-black/60 flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-auto relative max-h-[90vh] overflow-y-auto">
-              <div className="sticky top-0 z-10 bg-gradient-to-r from-gray-600 to-gray-700 px-6 py-4 rounded-t-2xl border-b border-gray-800 flex justify-between items-center">
-                <h2 className="text-2xl font-bold text-white">Request Double Purchase</h2>
-                <button
-                  onClick={() => {
-                    setShowRequestModal(false)
-                    setSelectedMemberId("")
-                    setSelectedShareIds([])
-                    setMemberShares([])
-                    setMemberArrears(0)
-                    setMemberPenalties(0)
-                  }}
-                  className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-2 transition-colors"
-                >
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              <div className="p-6 space-y-4">
-                {/* Member Selection */}
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Select Member <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={selectedMemberId}
-                    onChange={(e) => {
-                      setSelectedMemberId(e.target.value)
-                      setSelectedShareIds([])
-                    }}
-                    className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white text-gray-900 font-medium text-base"
-                  >
-                    <option value="" className="text-gray-500">-- Select a member --</option>
-                    {members.map(member => (
-                      <option key={member.id} value={member.id} className="text-gray-900">
-                        {member.fullName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Member Financial Status */}
-                <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
-                  {!selectedMemberId ? (
-                    <p className="text-sm text-gray-500 text-center py-2">
-                      Select a member to view financial status
-                    </p>
-                  ) : checkingMemberStatus ? (
-                    <div className="flex items-center justify-center py-2">
-                      <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-600"></div>
-                      <span className="ml-2 text-sm text-gray-600">Checking member status...</span>
-                    </div>
-                  ) : (
-                    <>
-                      <h3 className="text-sm font-semibold text-gray-700 mb-2">Member Financial Status</h3>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="flex items-center gap-2">
-                          <svg className={`w-5 h-5 ${memberArrears > 0 ? 'text-red-600' : 'text-green-600'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            {memberArrears > 0 ? (
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            ) : (
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            )}
-                          </svg>
-                          <div>
-                            <p className="text-xs text-gray-600">Arrears</p>
-                            <p className={`text-sm font-bold ${memberArrears > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                              {memberArrears.toLocaleString()} RWF
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <svg className={`w-5 h-5 ${memberPenalties > 0 ? 'text-orange-600' : 'text-green-600'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            {memberPenalties > 0 ? (
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                            ) : (
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            )}
-                          </svg>
-                          <div>
-                            <p className="text-xs text-gray-600">Penalties</p>
-                            <p className={`text-sm font-bold ${memberPenalties > 0 ? 'text-orange-600' : 'text-green-600'}`}>
-                              {memberPenalties.toLocaleString()} RWF
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                      {(memberArrears > 0 || memberPenalties > 0) && (
-                        <div className="mt-3 bg-red-50 border border-red-200 rounded-lg p-3">
-                          <div className="flex items-start gap-2">
-                            <svg className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                            </svg>
-                            <div className="flex-1">
-                              <p className="text-sm font-semibold text-red-800">Outstanding Payments</p>
-                              <p className="text-xs text-red-700 mt-1">
-                                This member has outstanding {memberArrears > 0 && memberPenalties > 0 ? 'arrears and penalties' : memberArrears > 0 ? 'arrears' : 'penalties'} that must be paid before requesting double purchase.
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-
-                {/* Share Selection */}
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Select Shares <span className="text-red-500">*</span>
-                    {selectedMemberId && memberShares.length > 0 && (
-                      <span className="ml-2 text-xs font-normal text-indigo-600">
-                        ({memberShares.length} available share{memberShares.length !== 1 ? 's' : ''} not paid out)
-                      </span>
-                    )}
-                  </label>
-                  <div className="border border-gray-300 rounded-lg p-4 max-h-60 overflow-y-auto space-y-2">
-                    {!selectedMemberId ? (
-                      <p className="text-gray-500 text-sm text-center py-4">
-                        Select a member first to view their available shares
-                      </p>
-                    ) : memberShares.length === 0 ? (
-                      <p className="text-gray-500 text-sm text-center py-4">
-                        No available shares for this member (all shares may have been paid out this cycle)
-                      </p>
-                    ) : (
-                      memberShares.map(share => {
-                        const hasDoubleRequest = doubleRequests.some(
-                          dr => dr.share.id === share.id && 
-                          dr.status !== 'REJECTED' &&
-                          dr.cycle?.id === activeCycle?.id
-                        )
-                        
-                        return (
-                          <label
-                            key={share.id}
-                            className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors ${
-                              hasDoubleRequest 
-                                ? 'bg-gray-100 opacity-60 cursor-not-allowed' 
-                                : 'hover:bg-gray-50'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={selectedShareIds.includes(share.id)}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  setSelectedShareIds([...selectedShareIds, share.id])
-                                } else {
-                                  setSelectedShareIds(selectedShareIds.filter(id => id !== share.id))
-                                }
-                              }}
-                              disabled={hasDoubleRequest}
-                              className="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500 disabled:opacity-50"
-                            />
-                            <div className="flex-1">
-                              <div className="flex items-center justify-between">
-                                <span className="font-semibold text-gray-900">
-                                  Share #{share.shareNumber}
-                                </span>
-                                {hasDoubleRequest && (
-                                  <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full">
-                                    Already Requested
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </label>
-                        )
-                      })
-                    )}
-                  </div>
-                  {selectedShareIds.length > 0 && (
-                    <p className="text-sm text-indigo-600 mt-2">
-                      {selectedShareIds.length} share{selectedShareIds.length !== 1 ? 's' : ''} selected
-                    </p>
-                  )}
-                </div>
-
-                {/* Cost Input */}
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Cost per Share (RWF) <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    value={requestCost || ''}
-                    onChange={(e) => setRequestCost(Number(e.target.value) || 0)}
-                    className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white text-gray-900 font-semibold text-base placeholder:text-gray-400"
-                    placeholder="Enter cost amount"
-                    min="0"
-                  />
-                  {selectedShareIds.length > 0 && requestCost > 0 && (
-                    <p className="text-sm text-gray-600 mt-2">
-                      Total cost: <span className="font-bold text-gray-900">
-                        {(selectedShareIds.length * requestCost).toLocaleString()} RWF
-                      </span>
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="sticky bottom-0 bg-gray-50 px-6 py-4 rounded-b-2xl border-t border-gray-200 flex justify-end gap-3">
-                <button
-                  onClick={() => {
-                    setShowRequestModal(false)
-                    setSelectedMemberId("")
-                    setSelectedShareIds([])
-                    setMemberShares([])
-                    setMemberArrears(0)
-                    setMemberPenalties(0)
-                  }}
-                  className="px-5 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleRequestDouble}
-                  disabled={
-                    loading || 
-                    !selectedMemberId || 
-                    selectedShareIds.length === 0 || 
-                    requestCost <= 0 ||
-                    memberArrears > 0 ||
-                    memberPenalties > 0 ||
-                    checkingMemberStatus
-                  }
-                  className="px-5 py-2 bg-gradient-to-r from-gray-600 to-gray-700 text-white rounded-lg hover:from-gray-700 hover:to-gray-800 shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                  title={
-                    memberArrears > 0 || memberPenalties > 0
-                      ? "Member must clear outstanding payments before requesting double"
-                      : ""
-                  }
-                >
-                  {loading ? 'Submitting...' : 'Submit Request'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <RequestDoubleModal
+          isOpen={showRequestModal}
+          members={members}
+          shares={shares}
+          doubleRequests={doubleRequests}
+          activeCycle={activeCycle}
+          defaultPayoutAmount={defaultPayoutAmount}
+          memberArrears={memberArrears}
+          memberPenalties={memberPenalties}
+          checkingMemberStatus={checkingMemberStatus}
+          loading={loading}
+          onClose={() => {
+            setShowRequestModal(false)
+            setSelectedMemberId("")
+            setSelectedShareIds([])
+            setMemberShares([])
+            setMemberArrears(0)
+            setMemberPenalties(0)
+          }}
+          onSubmit={handleRequestDouble}
+          onCheckMemberStatus={fetchMemberFinancialStatus}
+        />
 
         {/* Approval Modal */}
-        {showApprovalModal && (
-          <div className="fixed inset-0 z-50 overflow-auto bg-black/60 flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-auto relative">
-              <div className="sticky top-0 z-10 bg-gradient-to-r from-green-600 to-green-700 px-6 py-4 rounded-t-2xl border-b border-green-800 flex justify-between items-center">
-                <h2 className="text-2xl font-bold text-white">Approve Request</h2>
-                <button
-                  onClick={() => setShowApprovalModal(false)}
-                  className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-2 transition-colors"
-                >
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              <div className="p-6 space-y-4">
-                <p className="text-gray-700 text-base font-medium">
-                  {approvalMode === 'single' 
-                    ? 'Are you sure you want to approve this double purchase request?' 
-                    : `Are you sure you want to approve all requests with reference number ${approvalReferenceNumber}?`}
-                </p>
-
-                <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-2">
-                    Double Rate <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={selectedDoubleRate}
-                    onChange={(e) => setSelectedDoubleRate(e.target.value)}
-                    className="w-full px-4 py-3 text-base font-semibold text-gray-900 bg-white border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all"
-                    style={{ minHeight: '44px' }}
-                  >
-                    <option value="" className="text-gray-500">Select double rate</option>
-                    {doublePurchaseRates.map((rate) => (
-                      <option key={rate.name} value={rate.amount} className="text-gray-900 font-semibold">
-                        {rate.name} - {rate.amount.toLocaleString()} RWF
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="sticky bottom-0 bg-gray-50 px-6 py-4 rounded-b-2xl border-t border-gray-200 flex justify-end gap-3">
-                <button
-                  onClick={() => setShowApprovalModal(false)}
-                  className="px-5 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleApprovalSubmit}
-                  disabled={loading || !selectedDoubleRate}
-                  className="px-5 py-2 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-lg hover:from-green-700 hover:to-green-800 shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                >
-                  {loading ? 'Approving...' : 'Approve'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <ApprovalModal
+          isOpen={showApprovalModal}
+          mode={approvalMode}
+          referenceNumber={approvalReferenceNumber}
+          doublePurchaseRates={doublePurchaseRates}
+          loading={loading}
+          onClose={() => setShowApprovalModal(false)}
+          onSubmit={handleApprovalSubmit}
+        />
 
         {/* Rejection Modal */}
-        {showRejectModal && (
-          <div className="fixed inset-0 z-50 overflow-auto bg-black/60 flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-auto relative">
-              <div className="sticky top-0 z-10 bg-gradient-to-r from-red-600 to-red-700 px-6 py-4 rounded-t-2xl border-b border-red-800 flex justify-between items-center">
-                <h2 className="text-2xl font-bold text-white">Reject Request</h2>
-                <button
-                  onClick={() => setShowRejectModal(false)}
-                  className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-2 transition-colors"
-                >
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              <div className="p-6 space-y-4">
-                <p className="text-gray-700">
-                  {rejectMode === 'single'
-                    ? 'Please provide a reason for rejecting this request:'
-                    : `Please provide a reason for rejecting ${rejectMode === 'bulk' && rejectReferenceNumber ? 'all requests with reference number ' + rejectReferenceNumber : 'these requests'}:`}
-                </p>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Rejection Reason <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    value={rejectReason}
-                    onChange={(e) => setRejectReason(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                    rows={4}
-                    placeholder="Enter reason for rejection..."
-                  />
-                </div>
-              </div>
-
-              <div className="sticky bottom-0 bg-gray-50 px-6 py-4 rounded-b-2xl border-t border-gray-200 flex justify-end gap-3">
-                <button
-                  onClick={() => setShowRejectModal(false)}
-                  className="px-5 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSubmitRejection}
-                  disabled={loading || !rejectReason.trim()}
-                  className="px-5 py-2 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-lg hover:from-red-700 hover:to-red-800 shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                >
-                  {loading ? 'Rejecting...' : 'Reject'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <RejectModal
+          isOpen={showRejectModal}
+          mode={rejectMode}
+          referenceNumber={rejectReferenceNumber}
+          loading={loading}
+          onClose={() => setShowRejectModal(false)}
+          onSubmit={handleSubmitRejection}
+        />
 
         {/* Refund Modal */}
-        {showRefundModal && (
-          <div className="fixed inset-0 z-50 overflow-auto bg-black/60 flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-auto relative">
-              <div className="sticky top-0 z-10 bg-gradient-to-r from-amber-600 to-amber-700 px-6 py-4 rounded-t-2xl border-b border-amber-800 flex justify-between items-center">
-                <h2 className="text-2xl font-bold text-white">Refund Payout</h2>
-                <button
-                  onClick={() => setShowRefundModal(false)}
-                  className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-2 transition-colors"
-                >
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              <div className="p-6 space-y-4">
-                <p className="text-gray-700">
-                  {refundReferenceNumber
-                    ? `Are you sure you want to refund all payouts for reference number ${refundReferenceNumber}?`
-                    : 'Are you sure you want to refund this payout?'}
-                </p>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Refund Reason <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    value={refundReason}
-                    onChange={(e) => setRefundReason(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
-                    rows={4}
-                    placeholder="Enter reason for refund..."
-                  />
-                </div>
-              </div>
-
-              <div className="sticky bottom-0 bg-gray-50 px-6 py-4 rounded-b-2xl border-t border-gray-200 flex justify-end gap-3">
-                <button
-                  onClick={() => setShowRefundModal(false)}
-                  className="px-5 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleRefundSubmit}
-                  disabled={loading || !refundReason.trim()}
-                  className="px-5 py-2 bg-gradient-to-r from-amber-600 to-amber-700 text-white rounded-lg hover:from-amber-700 hover:to-amber-800 shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                >
-                  {loading ? 'Processing...' : 'Confirm Refund'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <RefundModal
+          isOpen={showRefundModal}
+          referenceNumber={refundReferenceNumber}
+          loading={loading}
+          onClose={() => setShowRefundModal(false)}
+          onSubmit={handleRefundSubmit}
+        />
 
         {/* Deny All Modal */}
-        {showDenyAllModal && (
-          <div className="fixed inset-0 z-50 overflow-auto bg-black/60 flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-auto relative">
-              <div className="sticky top-0 z-10 bg-gradient-to-r from-red-600 to-red-700 px-6 py-4 rounded-t-2xl border-b border-red-800 flex justify-between items-center">
-                <h2 className="text-2xl font-bold text-white">Deny All Requests</h2>
-                <button
-                  onClick={() => setShowDenyAllModal(false)}
-                  className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-2 transition-colors"
-                >
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              <div className="p-6 space-y-4">
-                <p className="text-gray-700">
-                  {denyAllReferenceNumber
-                    ? `Are you sure you want to deny all pending requests with reference number ${denyAllReferenceNumber}?`
-                    : 'Are you sure you want to deny all pending requests for this member?'}
-                </p>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Reason <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    value={denyAllReason}
-                    onChange={(e) => setDenyAllReason(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                    rows={4}
-                    placeholder="Enter reason for denying all requests..."
-                  />
-                </div>
-              </div>
-
-              <div className="sticky bottom-0 bg-gray-50 px-6 py-4 rounded-b-2xl border-t border-gray-200 flex justify-end gap-3">
-                <button
-                  onClick={() => setShowDenyAllModal(false)}
-                  className="px-5 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleDenyAllSubmit}
-                  disabled={loading || !denyAllReason.trim()}
-                  className="px-5 py-2 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-lg hover:from-red-700 hover:to-red-800 shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                >
-                  {loading ? 'Processing...' : 'Deny All'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <DenyAllModal
+          isOpen={showDenyAllModal}
+          referenceNumber={denyAllReferenceNumber}
+          loading={loading}
+          onClose={() => setShowDenyAllModal(false)}
+          onSubmit={handleDenyAllSubmit}
+        />
 
         {/* Approve All By Reference Modal */}
-        {showApproveAllByReferenceModal && (
-          <div className="fixed inset-0 z-50 overflow-auto bg-black/60 flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-auto relative">
-              <div className="sticky top-0 z-10 bg-gradient-to-r from-green-600 to-green-700 px-6 py-4 rounded-t-2xl border-b border-green-800 flex justify-between items-center">
-                <h2 className="text-2xl font-bold text-white">Approve All Requests</h2>
-                <button
-                  onClick={() => setShowApproveAllByReferenceModal(false)}
-                  className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-2 transition-colors"
-                >
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              <div className="p-6 space-y-4">
-                <p className="text-gray-700">
-                  {approveAllReferenceNumber
-                    ? `Are you sure you want to approve all pending requests with reference number ${approveAllReferenceNumber}?`
-                    : 'Are you sure you want to approve all these requests?'}
-                </p>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Double Rate <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={selectedDoubleRate}
-                    onChange={(e) => setSelectedDoubleRate(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
-                  >
-                    <option value="">Select double rate</option>
-                    {doublePurchaseRates.map((rate) => (
-                      <option key={rate.name} value={rate.amount}>
-                        {rate.name} - {rate.amount.toLocaleString()} RWF
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="sticky bottom-0 bg-gray-50 px-6 py-4 rounded-b-2xl border-t border-gray-200 flex justify-end gap-3">
-                <button
-                  onClick={() => setShowApproveAllByReferenceModal(false)}
-                  className="px-5 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleApproveAllByReferenceSubmit}
-                  disabled={loading || !selectedDoubleRate}
-                  className="px-5 py-2 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-lg hover:from-green-700 hover:to-green-800 shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                >
-                  {loading ? 'Approving...' : 'Approve All'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <ApproveAllByReferenceModal
+          isOpen={showApproveAllByReferenceModal}
+          referenceNumber={approveAllReferenceNumber}
+          doublePurchaseRates={doublePurchaseRates}
+          loading={loading}
+          onClose={() => setShowApproveAllByReferenceModal(false)}
+          onSubmit={handleApproveAllByReferenceSubmit}
+        />
       </div>
     </DashboardLayout>
   )

@@ -4,13 +4,17 @@ import { useState } from "react"
 import { useSession } from "next-auth/react"
 import DashboardLayout from "@/components/DashboardLayout"
 import { ikiminaMenuItems } from "@/lib/ikimina-menu"
+import RolePermissionManager from "@/components/IKIMINA/RolePermissionManager"
 
 export default function UserSettingClient() {
   const { data: session } = useSession()
-  const [activeTab, setActiveTab] = useState<"general" | "notifications" | "security" | "sidebar">("general")
+  const [activeTab, setActiveTab] = useState<"general" | "notifications" | "security" | "permissions">("general")
   const [isSaving, setIsSaving] = useState(false)
   const [successMessage, setSuccessMessage] = useState("")
   const [error, setError] = useState("")
+
+  // Check if user is admin
+  const isAdmin = session?.user?.role === "IKIMINA_ADMIN"
 
   // General Settings
   const [language, setLanguage] = useState("en")
@@ -28,25 +32,6 @@ export default function UserSettingClient() {
   const [twoFactorAuth, setTwoFactorAuth] = useState(false)
   const [sessionTimeout, setSessionTimeout] = useState("30")
   const [loginNotifications, setLoginNotifications] = useState(true)
-
-  // Sidebar & Role Management
-  const [memberRoles, setMemberRoles] = useState([
-    { id: 1, name: "President", sidebarAccess: ["dashboard", "members", "contributions", "reports", "settings"] },
-    { id: 2, name: "Secretary", sidebarAccess: ["dashboard", "members", "contributions", "reports"] },
-    { id: 3, name: "Treasurer", sidebarAccess: ["dashboard", "contributions", "reports", "shares"] },
-    { id: 4, name: "Member", sidebarAccess: ["dashboard", "contributions"] },
-  ])
-  const [selectedRole, setSelectedRole] = useState<number | null>(null)
-
-  const sidebarItems = [
-    { id: "dashboard", label: "Dashboard", icon: "📊" },
-    { id: "members", label: "Members", icon: "👥" },
-    { id: "contributions", label: "Contributions", icon: "💰" },
-    { id: "reports", label: "Reports", icon: "📈" },
-    { id: "shares", label: "Shares", icon: "📋" },
-    { id: "seasons", label: "Seasons", icon: "📅" },
-    { id: "settings", label: "Settings", icon: "⚙️" },
-  ]
 
   const handleSaveSettings = async () => {
     try {
@@ -111,8 +96,8 @@ export default function UserSettingClient() {
       ),
     },
     {
-      id: "sidebar" as const,
-      label: "Sidebar Management",
+      id: "permissions" as const,
+      label: "Role & Permissions",
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path
@@ -123,8 +108,12 @@ export default function UserSettingClient() {
           />
         </svg>
       ),
+      adminOnly: true,
     },
   ]
+
+  // Filter tabs based on admin status
+  const visibleTabs = tabs.filter((tab) => !tab.adminOnly || isAdmin)
 
   return (
     <DashboardLayout menuItems={ikiminaMenuItems}>
@@ -153,7 +142,7 @@ export default function UserSettingClient() {
           {/* Tabs */}
           <div className="border-b border-gray-200">
             <div className="flex overflow-x-auto">
-              {tabs.map((tab) => (
+              {visibleTabs.map((tab) => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
@@ -543,8 +532,23 @@ export default function UserSettingClient() {
               </div>
             )}
 
-            {/* Save Button */}
-            <div className="mt-8 pt-6 border-t border-gray-200 flex justify-end">
+            {/* Role & Permissions Tab */}
+            {activeTab === "permissions" && isAdmin && (
+              <div className="space-y-6">
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Member Role & Permission Management</h3>
+                  <p className="text-sm text-gray-600 mb-6">
+                    Configure which menus and action buttons are accessible for each member role
+                  </p>
+
+                  <RolePermissionManager />
+                </div>
+              </div>
+            )}
+
+            {/* Save Button - Only show for non-permissions tabs */}
+            {activeTab !== "permissions" && (
+              <div className="mt-8 pt-6 border-t border-gray-200 flex justify-end">
               <button
                 onClick={handleSaveSettings}
                 disabled={isSaving}
@@ -584,6 +588,7 @@ export default function UserSettingClient() {
                 )}
               </button>
             </div>
+            )}
           </div>
         </div>
       </div>

@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 
-// PATCH - Activate or deactivate a cycle, or update bank balance
+// PATCH - Update cycle settings
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -17,7 +17,7 @@ export async function PATCH(
 
     const { id } = await params
     const body = await request.json()
-    const { isActive, bankBalance } = body
+    const { isActive, bankBalance, name, startDate, endDate, totalWeeks, totalMonths } = body
 
     // Get the cycle to check permissions
     const cycle = await prisma.cycle.findUnique({
@@ -34,37 +34,18 @@ export async function PATCH(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 
-    // Handle bank balance update
-    if (bankBalance !== undefined) {
-      await prisma.cycle.update({
-        where: { id },
-        data: { bankBalance },
-      })
+    // Collect update data
+    const updateData: Record<string, any> = {}
+    
+    if (name !== undefined) updateData.name = name || null
+    if (startDate !== undefined) updateData.startDate = new Date(startDate)
+    if (endDate !== undefined) updateData.endDate = new Date(endDate)
+    if (totalWeeks !== undefined) updateData.totalWeeks = totalWeeks || null
+    if (totalMonths !== undefined) updateData.totalMonths = totalMonths || null
+    if (bankBalance !== undefined) updateData.bankBalance = bankBalance
 
-      // Create audit log
-      await prisma.auditLog.create({
-        data: {
-          userId: session.user.id,
-          action: "UPDATE_CYCLE_BANK_BALANCE",
-          entityType: "CYCLE",
-          entityId: id,
-          newValue: JSON.stringify({ cycleNumber: cycle.cycleNumber, bankBalance }),
-        },
-      })
-
-      return NextResponse.json({ 
-        success: true, 
-        message: `Bank balance updated for Cycle ${cycle.cycleNumber}` 
-      })
-    }
-
-    // Handle isActive update
-    if (typeof isActive !== "boolean") {
-      return NextResponse.json({ error: "isActive must be a boolean" }, { status: 400 })
-    }
-
-    // If activating this cycle, deactivate all other cycles for the same IKIMINA
-    if (isActive) {
+    // Handle isActive update with deactivation of other cycles
+    if (isActive === true) {
       await prisma.$transaction([
         // Deactivate all cycles for this IKIMINA
         prisma.cycle.updateMany({
@@ -74,10 +55,10 @@ export async function PATCH(
           },
           data: { isActive: false },
         }),
-        // Activate this cycle
+        // Activate and update this cycle
         prisma.cycle.update({
           where: { id },
-          data: { isActive: true },
+          data: { ...updateData, isActive: true },
         }),
       ])
 
@@ -85,42 +66,51 @@ export async function PATCH(
       await prisma.auditLog.create({
         data: {
           userId: session.user.id,
-          action: "ACTIVATE_CYCLE",
+          action: "UPDATE_CYCLE",
           entityType: "CYCLE",
           entityId: id,
-          newValue: JSON.stringify({ cycleNumber: cycle.cycleNumber, isActive: true }),
+          newValue: JSON.stringify({ cycleNumber: cycle.cycleNumber, ...updateData, isActive: true }),
         },
       })
 
       return NextResponse.json({ 
         success: true, 
-        message: `Cycle ${cycle.cycleNumber} activated successfully` 
+        message: `Cycle ${cycle.cycleNumber} updated and activated successfully` 
       })
-    } else {
-      // Deactivate this cycle
+    } else if (isActive === false) {
+      updateData.isActive = false
+    }
+
+    // If there are updates to make
+    if (Object.keys(updateData).length > 0) {
       await prisma.cycle.update({
         where: { id },
-        data: { isActive: false },
+        data: updateData,
       })
 
       // Create audit log
       await prisma.auditLog.create({
         data: {
           userId: session.user.id,
-          action: "DEACTIVATE_CYCLE",
+          action: "UPDATE_CYCLE",
           entityType: "CYCLE",
           entityId: id,
-          newValue: JSON.stringify({ cycleNumber: cycle.cycleNumber, isActive: false }),
+          newValue: JSON.stringify({ cycleNumber: cycle.cycleNumber, ...updateData }),
         },
       })
 
       return NextResponse.json({ 
         success: true, 
-        message: `Cycle ${cycle.cycleNumber} deactivated successfully` 
+        message: `Cycle ${cycle.cycleNumber} updated successfully` 
       })
     }
+
+    return NextResponse.json({ 
+      success: true, 
+      message: "No changes made" 
+    })
   } catch (error) {
-    console.error("Error updating cycle status:", error)
-    return NextResponse.json({ error: "Failed to update cycle status" }, { status: 500 })
+    console.error("Error updating cycle:", error)
+    return NextResponse.json({ error: "Failed to update cycle" }, { status: 500 })
   }
 }

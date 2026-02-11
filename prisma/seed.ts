@@ -121,6 +121,7 @@ async function main() {
   })
 
   if (!member1) {
+    const memberPassword = await hash('Pace1234', 10)
     member1 = await prisma.member.create({
       data: {
         fullName: 'Jean Mukasa',
@@ -130,6 +131,7 @@ async function main() {
         address: 'Kigali, Gasabo',
         isActive: true,
         ikiminaId: ikimina.id,
+        passwordHash: memberPassword,
       },
     })
   }
@@ -139,6 +141,7 @@ async function main() {
   })
 
   if (!member2) {
+    const memberPassword = await hash('Pace1234', 10)
     member2 = await prisma.member.create({
       data: {
         fullName: 'Marie Uwase',
@@ -148,6 +151,7 @@ async function main() {
         address: 'Kigali, Kicukiro',
         isActive: true,
         ikiminaId: ikimina.id,
+        passwordHash: memberPassword,
       },
     })
   }
@@ -156,13 +160,13 @@ async function main() {
 
   // Create shares for members (check if they exist first)
   const existingShare1 = await prisma.share.findFirst({
-    where: { memberId: member1.id, shareNumber: 1 },
+    where: { memberId: member1.id },
   })
 
   if (!existingShare1) {
     await prisma.share.create({
       data: {
-        shareNumber: 1,
+        shareNumber: 101,
         isActive: true,
         isPaid: false,
         memberId: member1.id,
@@ -171,13 +175,13 @@ async function main() {
   }
 
   const existingShare2 = await prisma.share.findFirst({
-    where: { memberId: member2.id, shareNumber: 2 },
+    where: { memberId: member2.id },
   })
 
   if (!existingShare2) {
     await prisma.share.create({
       data: {
-        shareNumber: 2,
+        shareNumber: 102,
         isActive: true,
         isPaid: false,
         memberId: member2.id,
@@ -193,15 +197,17 @@ async function main() {
   })
 
   if (!existingCycle) {
-    const startDate = new Date()
-    const endDate = new Date(startDate)
-    endDate.setDate(endDate.getDate() + 7)
+    const startDate = new Date('2026-01-06') // Start on January 6, 2026 (a Monday)
+    const endDate = new Date('2026-12-31')
 
     await prisma.cycle.create({
       data: {
+        name: 'Cycle 1 - 2026',
         cycleNumber: 1,
         startDate,
         endDate,
+        totalWeeks: 52,
+        isActive: true,
         isCompleted: false,
         isLocked: false,
         ikiminaId: ikimina.id,
@@ -211,6 +217,135 @@ async function main() {
 
   console.log('✅ Created/Verified first cycle')
 
+  // Get the active cycle for creating contributions
+  const activeCycle = await prisma.cycle.findFirst({
+    where: { ikiminaId: ikimina.id, isActive: true },
+  })
+
+  // Get the shares we created
+  const share1 = await prisma.share.findFirst({
+    where: { memberId: member1.id },
+  })
+
+  const share2 = await prisma.share.findFirst({
+    where: { memberId: member2.id },
+  })
+
+  // Create sample contributions for testing
+  if (activeCycle && share1) {
+    const existingContribution1 = await prisma.contribution.findFirst({
+      where: {
+        shareId: share1.id,
+        amount: 10000,
+      },
+    })
+
+    if (!existingContribution1) {
+      await prisma.contribution.create({
+        data: {
+          amount: 10000,
+          arrears: 0,
+          isLate: false,
+          paidAt: new Date('2026-01-10'),
+          shareId: share1.id,
+          cycleId: activeCycle.id,
+        },
+      })
+    }
+
+    const existingContribution2 = await prisma.contribution.findFirst({
+      where: {
+        shareId: share1.id,
+        amount: 10000,
+        paidAt: new Date('2026-01-17'),
+      },
+    })
+
+    if (!existingContribution2) {
+      await prisma.contribution.create({
+        data: {
+          amount: 10000,
+          arrears: 0,
+          isLate: true,
+          paidAt: new Date('2026-01-17'),
+          shareId: share1.id,
+          cycleId: activeCycle.id,
+        },
+      })
+    }
+  }
+
+  console.log('✅ Created/Verified sample contributions')
+
+  // Create sample penalties for testing
+  const existingPenalty1 = await prisma.penalty.findFirst({
+    where: { 
+      memberId: member1.id,
+      reason: 'Late payment - Week 1',
+    },
+  })
+
+  if (!existingPenalty1) {
+    await prisma.penalty.create({
+      data: {
+        amount: 9000,
+        reason: 'Late payment - Week 1',
+        penaltyType: 'LATE_CONTRIBUTION',
+        isPaid: true,
+        paidAt: new Date('2026-01-15'),
+        isAutoCalculated: false,
+        memberId: member1.id,
+        ikiminaId: ikimina.id,
+      },
+    })
+  }
+
+  const existingPenalty2 = await prisma.penalty.findFirst({
+    where: { 
+      memberId: member1.id,
+      reason: 'Missed contribution - Week 2',
+    },
+  })
+
+  if (!existingPenalty2) {
+    await prisma.penalty.create({
+      data: {
+        amount: 9000,
+        reason: 'Missed contribution - Week 2',
+        penaltyType: 'MISSED_CONTRIBUTION',
+        isPaid: false,
+        paidAt: null,
+        isAutoCalculated: true,
+        memberId: member1.id,
+        ikiminaId: ikimina.id,
+      },
+    })
+  }
+
+  const existingPenalty3 = await prisma.penalty.findFirst({
+    where: { 
+      memberId: member1.id,
+      reason: 'Late payment - Week 3',
+    },
+  })
+
+  if (!existingPenalty3) {
+    await prisma.penalty.create({
+      data: {
+        amount: 9000,
+        reason: 'Late payment - Week 3',
+        penaltyType: 'LATE_CONTRIBUTION',
+        isPaid: true,
+        paidAt: new Date('2026-01-20'),
+        isAutoCalculated: false,
+        memberId: member1.id,
+        ikiminaId: ikimina.id,
+      },
+    })
+  }
+
+  console.log('✅ Created/Verified sample penalties')
+  
   console.log('\n🎉 Database seeding completed!')
   console.log('\n📝 Login credentials:')
   console.log('PACE Super Admin:')
@@ -219,6 +354,11 @@ async function main() {
   console.log('\nIKIMINA Admin (Demo):')
   console.log('  Email: admin@ikimina-demo.rw')
   console.log('  Password: Pa$$word')
+  console.log('\nMember Portal (Demo):')
+  console.log('  Phone: +250788222222 (Jean Mukasa)')
+  console.log('  Member ID:', member1.id)
+  console.log('  Password: Pace1234')
+  console.log('  Has: 2 contributions, 3 penalties (2 paid)')
 }
 
 main()
