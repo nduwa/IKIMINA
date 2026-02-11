@@ -1,17 +1,29 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { signIn } from "next-auth/react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { cn } from "@/lib/utils"
 
 export default function LoginPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [emailOrPhone, setEmailOrPhone] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
   const [isLoading, setIsLoading] = useState(false)
+  const [sessionTimeout, setSessionTimeout] = useState(false)
+
+  useEffect(() => {
+    // Check if redirected due to session timeout
+    if (searchParams.get('timeout') === 'true') {
+      setSessionTimeout(true)
+      // Clear the timeout message after 10 seconds
+      const timer = setTimeout(() => setSessionTimeout(false), 10000)
+      return () => clearTimeout(timer)
+    }
+  }, [searchParams])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -19,27 +31,62 @@ export default function LoginPage() {
     setIsLoading(true)
 
     try {
-      const result = await signIn("credentials", {
-        emailOrPhone,
-        password,
-        redirect: false,
-      })
-
-      if (result?.error) {
-        setError("Invalid credentials or account is suspended")
-        setIsLoading(false)
-        return
-      }
-
-      // Get session to determine redirect
-      const session = await fetch("/api/auth/session").then((res) => res.json())
+      // Detect if input is a phone number (starts with + or contains only digits)
+      const isPhoneNumber = /^[\d+]/.test(emailOrPhone.trim()) && !emailOrPhone.includes('@')
       
-      if (session?.user) {
-        if (session.user.scope === "PACE") {
-          router.push("/pace/dashboard")
-        } else {
-          router.push("/ikimina/dashboard")
+      if (isPhoneNumber) {
+        // Phone number detected - try member login first
+        const memberResult = await fetch("/api/member-auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: emailOrPhone.trim(), password }),
+        })
+
+        if (memberResult.ok) {
+          const memberData = await memberResult.json()
+          
+          // Store member session data in localStorage
+          localStorage.setItem("memberToken", memberData.token)
+          localStorage.setItem("memberId", memberData.member.id)
+          localStorage.setItem("memberName", memberData.member.fullName)
+          localStorage.setItem("memberPhone", memberData.member.phone)
+          localStorage.setItem("ikiminaId", memberData.member.ikiminaId)
+          localStorage.setItem("ikiminaName", memberData.member.ikiminaName)
+          
+          // Redirect to member portal
+          router.push("/member-account/dashboard")
+          return
         }
+
+        // Member login failed
+        const memberError = await memberResult.json().catch(() => ({}))
+        setError(memberError.error || "Invalid phone number or password")
+        setIsLoading(false)
+      } else {
+        // Email detected - try admin/staff login (NextAuth)
+        const result = await signIn("credentials", {
+          emailOrPhone: emailOrPhone.trim(),
+          password,
+          redirect: false,
+        })
+
+        if (result?.ok && !result.error) {
+          // Admin login successful - get session to determine redirect
+          const session = await fetch("/api/auth/session").then((res) => res.json())
+          
+          if (session?.user) {
+            if (session.user.scope === "PACE") {
+              router.push("/pace/dashboard")
+            } else {
+              router.push("/ikimina/dashboard")
+            }
+            return
+          }
+        }
+
+        // Admin login failed
+        setError("Invalid email or password")
+        setIsLoading(false)
       }
     } catch (error) {
       setError("An error occurred. Please try again.")
@@ -137,6 +184,19 @@ export default function LoginPage() {
               <p className="text-sm sm:text-base text-gray-600 mt-2">Sign in to your account</p>
             </div>
 
+          {/* Session Timeout Message */}
+          {sessionTimeout && (
+            <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-l-4 border-orange-500 text-orange-800 px-4 py-3 rounded-lg mb-4 flex items-center gap-3 shadow-md">
+              <svg className="w-6 h-6 text-orange-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div>
+                <p className="font-semibold text-sm">Session Expired</p>
+                <p className="text-sm">Your session has expired due to 30 minutes of inactivity. Please login again.</p>
+              </div>
+            </div>
+          )}
+
           {/* Error Message */}
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-3 sm:px-4 py-2 sm:py-3 rounded mb-4 text-sm">
@@ -156,10 +216,13 @@ export default function LoginPage() {
                 type="text"
                 value={emailOrPhone}
                 onChange={(e) => setEmailOrPhone(e.target.value)}
-                placeholder="Enter email or phone"
+                placeholder="Email (admin) or Phone (member)"
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] focus:border-transparent outline-none transition text-gray-900 bg-white"
                 required
               />
+              <p className="mt-1 text-xs text-gray-500">
+                Members: Use phone number • Admins: Use email address
+              </p>
             </div>
 
             {/* Password */}
@@ -194,6 +257,9 @@ export default function LoginPage() {
                   )}
                 </button>
               </div>
+              <p className="mt-1 text-xs text-gray-500">
+                Members: Default password is <span className="font-mono font-semibold">Pace1234</span> (first login)
+              </p>
             </div>
 
             {/* Login Button */}
@@ -219,6 +285,16 @@ export default function LoginPage() {
                 "Sign In"
               )}
             </button>
+
+            {/* Info for members */}
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
+              <p className="flex items-center gap-2">
+                <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Members: Use your phone number and default password <strong>Pace1234</strong></span>
+              </p>
+            </div>
 
             {/* Forgot Password */}
             <div className="text-center">

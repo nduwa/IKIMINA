@@ -6,6 +6,11 @@ import DashboardLayout from "@/components/DashboardLayout"
 import CurrentCycleWeekBanner from "@/components/CurrentCycleWeekBanner"
 import { ikiminaMenuItems } from "@/lib/ikimina-menu"
 import { showSuccess, showError } from "@/lib/toast"
+import {
+  RecordPayoutModal,
+  PayoutReportModal,
+  DeletePayoutModal,
+} from "@/components/IKIMINA/payouts"
 
 interface Cycle {
   id: string
@@ -49,7 +54,7 @@ export default function PayoutsClient() {
   const [doublePayouts, setDoublePayouts] = useState<any[]>([])
   const [cycleFrequency, setCycleFrequency] = useState<"WEEKLY" | "MONTHLY">("WEEKLY")
   const [defaultPayoutAmount, setDefaultPayoutAmount] = useState<number>(0)
-  const [currentWeek, setCurrentWeek] = useState<{id: string, weekNumber: number, startDate: string, endDate: string} | null>(null)
+  const [currentWeek, setCurrentWeek] = useState<{id: string, weekNumber: number, startDate: string, endDate: string, isCurrent: boolean} | null>(null)
   const [activeCycle, setActiveCycle] = useState<{id: string, cycleNumber: number} | null>(null)
   const [weeks, setWeeks] = useState<Array<{id: string, weekNumber: number, startDate: string, endDate: string, isCurrent: boolean}>>([])
 
@@ -145,7 +150,7 @@ export default function PayoutsClient() {
           const current = currentWeekData.week
           
           if (current) {
-            setCurrentWeek(current)
+            setCurrentWeek({ ...current, isCurrent: true })
             if (!skipSetSelectedWeek) {
               setSelectedWeekId(current.id)
             }
@@ -1100,502 +1105,61 @@ export default function PayoutsClient() {
           )}
         </div>
 
-        {/* Record Payout Modal */}
-        {showPayoutModal && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-              <h3 className="text-xl font-semibold text-gray-900">{editingPayoutId ? "Edit Payout" : "Record Payout"}</h3>
-              <hr className="my-4"/>
-              
-              {!editingPayoutId && (
-                <div className="mb-4 flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      id="recordPastPayout"
-                      checked={recordPastPayout}
-                      onChange={(e) => setRecordPastPayout(e.target.checked)}
-                      className="h-4 w-4 text-blue-600 rounded"
-                    />
-                    <label htmlFor="recordPastPayout" className="text-sm font-medium text-gray-700 cursor-pointer">
-                      Record Past Payout
-                    </label>
-                  </div>
-                  {recordPastPayout && (
-                    <span className="text-xs bg-orange-100 text-orange-800 px-2 py-1 rounded-full">
-                      Historical Mode
-                    </span>
-                  )}
-                </div>
-              )}
+        <RecordPayoutModal
+          showModal={showPayoutModal}
+          onClose={() => {
+            setShowPayoutModal(false)
+            resetPayoutForm()
+          }}
+          recordPastPayout={recordPastPayout}
+          onRecordPastPayoutChange={setRecordPastPayout}
+          editingPayoutId={editingPayoutId}
+          selectedShareId={selectedShareId}
+          onShareIdChange={setSelectedShareId}
+          selectedCycleId={selectedCycleId}
+          onCycleIdChange={setSelectedCycleId}
+          selectedWeekId={selectedWeekId}
+          onWeekIdChange={setSelectedWeekId}
+          amount={amount}
+          onAmountChange={setAmount}
+          payoutType={payoutType}
+          onPayoutTypeChange={setPayoutType}
+          cycles={cycles}
+          shares={shares}
+          weeks={weeks}
+          currentWeek={currentWeek}
+          activeCycle={activeCycle}
+          cycleFrequency={cycleFrequency}
+          payouts={payouts}
+          loading={loading}
+          onSubmit={handleRecordPayout}
+        />
 
-              <div className="space-y-4">
-                {editingPayoutId && (
-                  <div className="bg-gradient-to-r from-purple-50 to-pink-50 border border-purple-200 rounded-lg p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="bg-purple-500 rounded-full p-2">
-                        <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                      </div>
-                      <div>
-                        <p className="text-xs font-medium text-purple-600 uppercase">Editing Payout</p>
-                        <p className="text-lg font-bold text-purple-900">
-                          Cycle {cycles.find(c => c.id === selectedCycleId)?.cycleNumber} - {cycleFrequency === "WEEKLY" ? "Week" : "Month"} {weeks.find(w => w.id === selectedWeekId)?.weekNumber || "N/A"}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
+        <PayoutReportModal
+          showModal={showReportModal}
+          onClose={() => setShowReportModal(false)}
+          report={generatePayoutReport()}
+          activeCycle={activeCycle}
+          onPrintReport={handlePrintPayoutReport}
+          onExportCSV={() => {
+            exportPayoutReportToCSV()
+            setShowReportModal(false)
+          }}
+        />
 
-                {activeCycle && !recordPastPayout && !editingPayoutId && (
-                  <div className="bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-200 rounded-lg p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="bg-indigo-500 rounded-full p-2">
-                        <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                      </div>
-                      <div>
-                        <p className="text-xs font-medium text-indigo-600 uppercase">Active Cycle</p>
-                        <p className="text-lg font-bold text-indigo-900">Cycle {activeCycle.cycleNumber}</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {currentWeek && !recordPastPayout && !editingPayoutId && (
-                  <div className="bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-lg p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="bg-blue-500 rounded-full p-2">
-                        <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-xs font-medium text-blue-600 uppercase">Current {cycleFrequency === "WEEKLY" ? "Week" : "Month"}</p>
-                        <p className="text-lg font-bold text-blue-900">{cycleFrequency === "WEEKLY" ? `Week ${currentWeek.weekNumber}` : `Month ${currentWeek.weekNumber}`}</p>
-                        <p className="text-xs text-blue-700 mt-1">
-                          {new Date(currentWeek.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - {new Date(currentWeek.endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {recordPastPayout && !editingPayoutId && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Cycle</label>
-                    <select
-                      value={selectedCycleId}
-                      onChange={(e) => setSelectedCycleId(e.target.value)}
-                      className="w-full px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg"
-                    >
-                      <option value="">Select Cycle</option>
-                      {cycles.map((cycle) => (
-                        <option key={cycle.id} value={cycle.id}>Cycle {cycle.cycleNumber}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {recordPastPayout && !editingPayoutId && weeks.length > 0 && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      {cycleFrequency === "WEEKLY" ? "Week" : "Month"}
-                    </label>
-                    <select
-                      value={selectedWeekId}
-                      onChange={(e) => setSelectedWeekId(e.target.value)}
-                      className="w-full px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    >
-                      <option value="">Select {cycleFrequency === "WEEKLY" ? "Week" : "Month"}</option>
-                      {weeks.map((week) => (
-                        <option key={week.id} value={week.id}>
-                          {cycleFrequency === "WEEKLY" ? "Week" : "Month"} {week.weekNumber} - {new Date(week.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} to {new Date(week.endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Share {editingPayoutId ? (
-                      `(Cycle ${cycles.find(c => c.id === selectedCycleId)?.cycleNumber} - ${cycleFrequency === "WEEKLY" ? "Week" : "Month"} ${weeks.find(w => w.id === selectedWeekId)?.weekNumber})`
-                    ) : (
-                      !recordPastPayout && currentWeek && `(${cycleFrequency === "WEEKLY" ? "Week" : "Month"} ${currentWeek.weekNumber} Payouts)`
-                    )}
-                  </label>
-                  {editingPayoutId ? (
-                    <div className="w-full px-4 py-2 bg-gray-100 text-gray-700 border border-gray-300 rounded-lg">
-                      #{shares.find(s => s.id === selectedShareId)?.shareNumber} - {shares.find(s => s.id === selectedShareId)?.member?.fullName}
-                    </div>
-                  ) : (
-                    <select
-                      value={selectedShareId}
-                      onChange={(e) => setSelectedShareId(e.target.value)}
-                      className="w-full px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg"
-                    >
-                      <option value="">Select Share</option>
-                      {(() => {
-                        const sortedShares = [...shares].filter(s => s.member).sort((a, b) => a.shareNumber - b.shareNumber)
-                        const normalMaxPeriod = cycleFrequency === "WEEKLY" ? 49 : 10
-                        const overflowPeriod = cycleFrequency === "WEEKLY" ? 50 : 11
-                        
-                        if (recordPastPayout) {
-                          const selectedPeriod = weeks.find(w => w.id === selectedWeekId)?.weekNumber
-                          
-                          if (!selectedPeriod) {
-                            return <option value="" disabled>Please select a {cycleFrequency === "WEEKLY" ? "week" : "month"} first</option>
-                          }
-                          
-                          return sortedShares
-                            .filter((share, index) => {
-                              let period = (index % normalMaxPeriod) + 1
-                              if (period > normalMaxPeriod || index >= normalMaxPeriod) {
-                                period = overflowPeriod
-                              }
-                              return period === selectedPeriod
-                            })
-                            .map((share) => {
-                              const alreadyPaid = payouts.some(p => 
-                                p.share.id === share.id && 
-                                p.cycle.id === selectedCycleId &&
-                                p.week?.id === selectedWeekId
-                              )
-                              return (
-                                <option key={share.id} value={share.id} disabled={alreadyPaid}>
-                                  #{share.shareNumber} - {share.member?.fullName} {alreadyPaid ? '(Already Paid)' : ''}
-                                </option>
-                              )
-                            })
-                        } else {
-                          const currentPeriod = currentWeek?.weekNumber || 1
-                          
-                          return sortedShares
-                            .filter((share, index) => {
-                              let period = (index % normalMaxPeriod) + 1
-                              if (period > normalMaxPeriod || index >= normalMaxPeriod) {
-                                period = overflowPeriod
-                              }
-                              return period === currentPeriod
-                            })
-                            .map((share) => {
-                              const alreadyPaid = payouts.some(p => p.share.id === share.id && p.cycle.id === activeCycle?.id)
-                              return (
-                                <option key={share.id} value={share.id} disabled={alreadyPaid}>
-                                  #{share.shareNumber} - {share.member?.fullName} {alreadyPaid ? '(Already Paid)' : ''}
-                                </option>
-                              )
-                            })
-                        }
-                      })()}
-                    </select>
-                  )}
-                  {!recordPastPayout && currentWeek && (
-                    <p className="mt-2 text-xs text-gray-600">
-                      Only showing shares scheduled for {cycleFrequency === "WEEKLY" ? "week" : "month"} {currentWeek.weekNumber}
-                    </p>
-                  )}
-                  {recordPastPayout && selectedWeekId && (
-                    <p className="mt-2 text-xs text-orange-600">
-                      Showing shares scheduled for {cycleFrequency === "WEEKLY" ? "week" : "month"} {weeks.find(w => w.id === selectedWeekId)?.weekNumber}
-                    </p>
-                  )}
-                  {recordPastPayout && !selectedWeekId && (
-                    <p className="mt-2 text-xs text-red-600">
-                      Please select a {cycleFrequency === "WEEKLY" ? "week" : "month"} to see available shares
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Amount (RWF)</label>
-                  <input
-                    type="number"
-                    value={amount}
-                    onChange={(e) => setAmount(Number(e.target.value))}
-                    className="w-full px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg"
-                    placeholder="Enter amount"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3 mt-6">
-                <button
-                  onClick={() => {
-                    setShowPayoutModal(false)
-                    resetPayoutForm()
-                  }}
-                  className="px-4 py-2 bg-gray-600 text-white border border-gray-300 rounded-lg hover:bg-gray-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleRecordPayout}
-                  disabled={!selectedShareId || !selectedCycleId || !amount || loading}
-                  className="px-4 py-2 bg-[#0B2C4D] text-white rounded-lg hover:bg-[#0A2540] disabled:opacity-50"
-                >
-                  {loading ? (editingPayoutId ? "Updating..." : "Recording...") : (editingPayoutId ? "Update" : "Record")}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Report Modal */}
-        {showReportModal && (() => {
-          const report = generatePayoutReport()
-          
-          return (
-            <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 overflow-y-auto">
-              <div className="bg-white rounded-2xl max-w-6xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
-                {/* Header */}
-                <div className="sticky top-0 bg-gradient-to-r from-gray-600 to-gray-700 text-white p-6 rounded-t-2xl z-10">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h3 className="text-2xl font-bold mb-1">Payout Report</h3>
-                      <p className="text-gray-100 text-sm">Cycle {activeCycle?.cycleNumber || 'N/A'} • {new Date().toLocaleDateString()}</p>
-                    </div>
-                    <button
-                      onClick={() => setShowReportModal(false)}
-                      className="text-white hover:bg-white/20 rounded-lg p-2 transition-colors"
-                    >
-                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-6 space-y-6">
-                  {/* Summary Statistics */}
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                    <div className="bg-white rounded-xl p-4 border-2 border-gray-200">
-                      <div className="text-xs text-gray-500 uppercase mb-1">Total Payouts</div>
-                      <div className="text-2xl font-bold text-gray-900">{report.summary.totalPayouts}</div>
-                    </div>
-                    <div className="bg-green-50 rounded-xl p-4 border-2 border-green-200">
-                      <div className="text-xs text-green-700 uppercase mb-1">Regular</div>
-                      <div className="text-2xl font-bold text-green-900">{report.summary.regularCount}</div>
-                    </div>
-                    <div className="bg-purple-50 rounded-xl p-4 border-2 border-purple-200">
-                      <div className="text-xs text-purple-700 uppercase mb-1">Double Payouts</div>
-                      <div className="text-2xl font-bold text-purple-900">{report.summary.doublePayoutCount}</div>
-                    </div>
-                  </div>
-
-                  {/* Financial Summary */}
-                  <div className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-xl p-5 border border-gray-200">
-                    <h4 className="font-semibold text-gray-800 mb-3 text-lg">Financial Summary</h4>
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                      <div>
-                        <div className="text-xs text-gray-600 mb-1">Total Amount</div>
-                        <div className="text-lg font-bold text-gray-900">{report.summary.totalAmount.toLocaleString()} RWF</div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-gray-600 mb-1">Regular</div>
-                        <div className="text-lg font-bold text-green-700">{report.summary.regularAmount.toLocaleString()} RWF</div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-gray-600 mb-1">Double</div>
-                        <div className="text-lg font-bold text-purple-700">{report.summary.doublePayoutAmount.toLocaleString()} RWF</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Member Breakdown Table */}
-                  <div>
-                    <h4 className="font-semibold text-gray-800 mb-3 text-lg">Member Breakdown</h4>
-                    <div className="overflow-x-auto rounded-xl border border-gray-200">
-                      <table className="w-full">
-                        <thead className="bg-gray-100">
-                          <tr>
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Member Name</th>
-                            <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700">Total</th>
-                            <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700">Regular</th>
-                            <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700">Double</th>
-                            <th className="px-4 py-3 text-right text-xs font-semibold text-gray-700">Total Amount</th>
-                            <th className="px-4 py-3 text-right text-xs font-semibold text-gray-700">Regular Amount</th>
-                            <th className="px-4 py-3 text-right text-xs font-semibold text-gray-700">Double Amount</th>
-                            <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700">Shares</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-200">
-                          {report.memberStats.map((stat, idx) => (
-                            <tr key={stat.member.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                              <td className="px-4 py-3 text-sm font-medium text-gray-900">{stat.member.fullName}</td>
-                              <td className="px-4 py-3 text-sm text-center font-bold text-gray-900">{stat.totalPayouts}</td>
-                              <td className="px-4 py-3 text-sm text-center">
-                                <span className="px-2 py-1 bg-green-100 text-green-800 rounded-full text-xs font-medium">
-                                  {stat.regularCount}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-sm text-center">
-                                <span className="px-2 py-1 bg-purple-100 text-purple-800 rounded-full text-xs font-medium">
-                                  {stat.doublePayoutCount}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-sm text-right font-bold text-gray-900">
-                                {stat.totalAmount.toLocaleString()} RWF
-                              </td>
-                              <td className="px-4 py-3 text-sm text-right font-bold text-green-700">
-                                {stat.regularAmount.toLocaleString()} RWF
-                              </td>
-                              <td className="px-4 py-3 text-sm text-right font-bold text-purple-700">
-                                {stat.doublePayoutAmount.toLocaleString()} RWF
-                              </td>
-                              <td className="px-4 py-3 text-sm text-center font-semibold text-gray-900">
-                                {stat.shares.length}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                </div>
-
-                {/* Footer */}
-                <div className="sticky bottom-0 bg-gray-50 px-6 py-4 rounded-b-2xl border-t border-gray-200">
-                  <div className="flex justify-between items-center">
-                    <div className="text-sm text-gray-600">
-                      {report.summary.totalPayouts} total payouts • {report.summary.totalAmount.toLocaleString()} RWF total amount
-                    </div>
-                    <div className="flex gap-3">
-                      <button
-                        onClick={() => setShowReportModal(false)}
-                        className="px-5 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-                      >
-                        Close
-                      </button>
-                      <button
-                        onClick={handlePrintPayoutReport}
-                        className="px-5 py-2 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg hover:from-blue-700 hover:to-blue-800 shadow-md transition-all flex items-center gap-2 font-medium"
-                      >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                        </svg>
-                        Print Report
-                      </button>
-                      <button
-                        onClick={() => {
-                          exportPayoutReportToCSV()
-                          setShowReportModal(false)
-                        }}
-                        className="px-5 py-2 bg-gradient-to-r from-gray-600 to-gray-700 text-white rounded-lg hover:from-gray-700 hover:to-gray-800 shadow-md transition-all flex items-center gap-2 font-medium"
-                      >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                        Export CSV
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )
-        })()}
-
-        {/* Delete Confirmation Modal */}
-        {showDeleteModal && payoutToDelete && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg max-w-md w-full p-6 shadow-2xl">
-              <h3 className="text-xl font-semibold text-gray-900 mb-4">
-                Delete Payout
-              </h3>
-              <hr className="my-4"/>
-
-              <div className="space-y-4">
-                <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                  <div className="flex items-start gap-3">
-                    <svg className="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                    </svg>
-                    <div>
-                      <p className="text-sm font-semibold text-red-800 mb-1">
-                        Warning: This action cannot be undone
-                      </p>
-                      <p className="text-sm text-red-700">
-                        You are about to delete this payout record permanently.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
-                  <h4 className="text-sm font-semibold text-gray-700 mb-2">Payout Details:</h4>
-                  <div className="space-y-1.5 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">Share Number:</span>
-                      <span className="font-medium text-gray-900">#{payoutToDelete.share.shareNumber}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">Member:</span>
-                      <span className="font-medium text-gray-900">{payoutToDelete.share.member?.fullName || "Unassigned"}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">Amount:</span>
-                      <span className="font-medium text-gray-900">{payoutToDelete.amount.toLocaleString()} RWF</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Deletion Reason *
-                  </label>
-                  <textarea
-                    value={deleteReason}
-                    onChange={(e) => setDeleteReason(e.target.value)}
-                    rows={4}
-                    className="w-full px-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                    placeholder="Enter reason for deleting this payout..."
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3 mt-6">
-                <button
-                  onClick={() => {
-                    setShowDeleteModal(false)
-                    setPayoutToDelete(null)
-                    setDeleteReason("")
-                  }}
-                  disabled={loading}
-                  className="px-5 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={confirmDeletePayout}
-                  disabled={!deleteReason.trim() || loading}
-                  className="px-5 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50 flex items-center gap-2"
-                >
-                  {loading ? (
-                    <>
-                      <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      Deleting...
-                    </>
-                  ) : (
-                    <>
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                      Delete Payout
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <DeletePayoutModal
+          showModal={showDeleteModal}
+          onClose={() => {
+            setShowDeleteModal(false)
+            setPayoutToDelete(null)
+            setDeleteReason("")
+          }}
+          payoutToDelete={payoutToDelete}
+          deleteReason={deleteReason}
+          onDeleteReasonChange={setDeleteReason}
+          loading={loading}
+          onConfirmDelete={confirmDeletePayout}
+        />
       </div>
     </DashboardLayout>
   )

@@ -107,7 +107,7 @@ export const authOptions: NextAuthOptions = {
     })
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id
         token.email = user.email
@@ -115,7 +115,23 @@ export const authOptions: NextAuthOptions = {
         token.role = user.role
         token.scope = user.scope
         token.ikiminaId = user.ikiminaId
+        token.iat = Math.floor(Date.now() / 1000) // Set issued at time
       }
+      
+      // Check if token has expired (30 minutes)
+      const now = Math.floor(Date.now() / 1000)
+      const tokenAge = token.iat ? now - (token.iat as number) : 0
+      
+      if (tokenAge > 30 * 60) {
+        // Token expired, return null to force re-authentication
+        return null as any
+      }
+      
+      // Update token timestamp on activity (trigger: 'update')
+      if (trigger === 'update') {
+        token.iat = now
+      }
+      
       return token
     },
     async session({ session, token }) {
@@ -135,6 +151,8 @@ export const authOptions: NextAuthOptions = {
   },
   session: {
     strategy: "jwt",
+    maxAge: 30 * 60, // 30 minutes in seconds
+    updateAge: 5 * 60, // Update session every 5 minutes if user is active
   },
   secret: process.env.NEXTAUTH_SECRET,
 }

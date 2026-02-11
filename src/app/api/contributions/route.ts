@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { shareId, cycleId, weekId, amount, isLate, arrears } = body
+    const { shareId, cycleId, weekId, amount, isLate, arrears, penalties } = body
 
     // Validate required fields
     if (!shareId || !cycleId || !amount) {
@@ -184,6 +184,26 @@ export async function POST(request: Request) {
         },
       })
 
+      // Create associated penalties if provided
+      // Penalties created with a contribution are marked as PAID by default
+      // since the member is paying them along with the contribution
+      if (penalties && Array.isArray(penalties) && penalties.length > 0) {
+        for (const penalty of penalties) {
+          await tx.penalty.create({
+            data: {
+              amount: penalty.amount,
+              reason: penalty.reason || `Penalty for contribution in week ${weekId || 'N/A'}`,
+              penaltyType: penalty.penaltyType || 'LATE_CONTRIBUTION',
+              memberId: newContribution.share.member?.id || '',
+              ikiminaId,
+              contributionId: newContribution.id, // Link penalty to contribution
+              isAutoCalculated: penalty.isAutoCalculated ?? true,
+              isPaid: penalty.isPaid ?? true, // Default to PAID when created with contribution
+            },
+          })
+        }
+      }
+
       // Create audit log
       await tx.auditLog.create({
         data: {
@@ -197,6 +217,7 @@ export async function POST(request: Request) {
             amount,
             shareNumber: newContribution.share.shareNumber,
             memberName: newContribution.share.member?.fullName,
+            penaltiesCount: penalties?.length || 0,
           }),
         },
       })

@@ -156,23 +156,27 @@ model ModuleActivation {
 }
 
 model Member {
-  id        String    @id @default(uuid()) @map("__kp_Member")
-  fullName  String
-  email     String?
-  phone     String
-  nid       String?   @unique
-  pid       String?   @unique
-  address   String?
-  isActive  Boolean   @default(true)
-  joinedAt  DateTime  @default(now())
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  ikiminaId String    @map("_kf_IKIMINA")
-  loans     Loan[]
-  ikimina   IKIMINA   @relation(fields: [ikiminaId], references: [id])
-  penalties Penalty[]
-  shares    Share[]
+  id           String     @id @default(uuid()) @map("__kp_Member")
+  fullName     String
+  email        String?
+  phone        String
+  nid          String?    @unique
+  pid          String?    @unique
+  address      String?
+  role         MemberRole @default(MEMBER)
+  passwordHash String?
+  isActive     Boolean    @default(true)
+  isSuspended  Boolean    @default(false)
+  joinedAt     DateTime   @default(now())
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  ikiminaId    String     @map("_kf_IKIMINA")
+  loans        Loan[]
+  ikimina      IKIMINA    @relation(fields: [ikiminaId], references: [id])
+  penalties    Penalty[]
+  shares       Share[]
 
+  @@unique([ikiminaId, phone])
   @@map("members")
 }
 
@@ -182,15 +186,21 @@ model Share {
   isActive        Boolean          @default(true)
   isPaid          Boolean          @default(false)
   paidAt          DateTime?
+  isPaidOut       Boolean          @default(false)
+  paidOutAt       DateTime?
+  isDoublePaid    Boolean          @default(false)
+  doublePaidAt    DateTime?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   memberId        String?          @map("_kf_Member")
   seasonId        String?          @map("_kf_Season")
+  cycleId         String?          @map("_kf_Cycle")
   contributions   Contribution[]
   doublePurchases DoublePurchase[]
   payouts         Payout[]
   member          Member?          @relation(fields: [memberId], references: [id])
   season          Season?          @relation(fields: [seasonId], references: [id])
+  cycle           Cycle?           @relation(fields: [cycleId], references: [id])
 
   @@map("shares")
 }
@@ -198,19 +208,24 @@ model Share {
 model Cycle {
   id             String          @id @default(uuid()) @map("__kp_Cycle")
   cycleNumber    Int
+  name           String?
   startDate      DateTime
   endDate        DateTime
   isActive       Boolean         @default(false)
   isCompleted    Boolean         @default(false)
   isLocked       Boolean         @default(false)
   bankBalance    Float?          @default(0)
+  totalWeeks     Int?
+  totalMonths    Int?
   createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
   ikiminaId      String          @map("_kf_IKIMINA")
   contributions  Contribution[]
   ikimina        IKIMINA         @relation(fields: [ikiminaId], references: [id])
   loanRepayments LoanRepayment[]
   payouts        Payout[]
   weeks          Week[]
+  shares         Share[]
 
   @@unique([ikiminaId, cycleNumber])
   @@map("cycles")
@@ -232,20 +247,21 @@ model Week {
 }
 
 model Contribution {
-  id        String   @id @default(uuid()) @map("__kp_Contribution")
+  id        String    @id @default(uuid()) @map("__kp_Contribution")
   amount    Float
-  paidAt    DateTime @default(now())
-  isLate    Boolean  @default(false)
-  arrears   Float    @default(0)
-  createdAt DateTime @default(now())
-  shareId   String   @map("_kf_Share")
-  cycleId   String   @map("_kf_Cycle")
-  weekId    String?  @map("_kf_Week")
-  ikiminaId String   @map("_kf_IKIMINA")
-  cycle     Cycle    @relation(fields: [cycleId], references: [id])
-  week      Week?    @relation(fields: [weekId], references: [id])
-  ikimina   IKIMINA  @relation(fields: [ikiminaId], references: [id])
-  share     Share    @relation(fields: [shareId], references: [id])
+  paidAt    DateTime  @default(now())
+  isLate    Boolean   @default(false)
+  arrears   Float     @default(0)
+  createdAt DateTime  @default(now())
+  shareId   String    @map("_kf_Share")
+  cycleId   String    @map("_kf_Cycle")
+  weekId    String?   @map("_kf_Week")
+  ikiminaId String    @map("_kf_IKIMINA")
+  cycle     Cycle     @relation(fields: [cycleId], references: [id])
+  week      Week?     @relation(fields: [weekId], references: [id])
+  ikimina   IKIMINA   @relation(fields: [ikiminaId], references: [id])
+  share     Share     @relation(fields: [shareId], references: [id])
+  penalties Penalty[]
 
   @@map("contributions")
 }
@@ -312,6 +328,8 @@ model DoublePurchase {
   approvedAt      DateTime?
   rejectedAt      DateTime?
   rejectionReason String?
+  paidOutAt       DateTime?
+  refundedAt      DateTime?
   doubleRateName  String?
   doubleRateAmount Float?
   createdAt       DateTime             @default(now())
@@ -325,19 +343,21 @@ model DoublePurchase {
 }
 
 model Penalty {
-  id               String      @id @default(uuid()) @map("__kp_Penalty")
+  id               String        @id @default(uuid()) @map("__kp_Penalty")
   amount           Float
   reason           String
   penaltyType      PenaltyType
-  isPaid           Boolean     @default(false)
+  isPaid           Boolean       @default(false)
   paidAt           DateTime?
-  isAutoCalculated Boolean     @default(true)
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
-  memberId         String      @map("_kf_Member")
-  ikiminaId        String      @map("_kf_IKIMINA")
-  ikimina          IKIMINA     @relation(fields: [ikiminaId], references: [id])
-  member           Member      @relation(fields: [memberId], references: [id])
+  isAutoCalculated Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  memberId         String        @map("_kf_Member")
+  ikiminaId        String        @map("_kf_IKIMINA")
+  contributionId   String?       @map("_kf_Contribution")
+  ikimina          IKIMINA       @relation(fields: [ikiminaId], references: [id])
+  member           Member        @relation(fields: [memberId], references: [id])
+  contribution     Contribution? @relation(fields: [contributionId], references: [id], onDelete: Cascade)
 
   @@map("penalties")
 }
@@ -412,6 +432,16 @@ enum DoublePurchaseStatus {
   PENDING
   APPROVED
   REJECTED
+  PAID_OUT
+  REFUND_PAYOUT
+  REFUND_ALL
+}
+
+enum MemberRole {
+  PRESIDENT
+  TREASURER
+  SECRETARY
+  MEMBER
 }
 
 enum PenaltyType {
@@ -432,4 +462,42 @@ enum NotificationType {
   SUCCESS
   WARNING
   ERROR
+}
+
+model RolePermission {
+  id          String     @id @default(uuid()) @map("__kp_RolePermission")
+  role        MemberRole
+  permissions String     @db.Text
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  ikiminaId   String     @map("_kf_IKIMINA")
+
+  @@unique([ikiminaId, role])
+  @@map("role_permissions")
+}
+
+model IkiminaPayment {
+  id            String        @id @default(uuid()) @map("__kp_IkiminaPayment")
+  amount        Float
+  paymentMethod PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  paidAt        DateTime?
+  nextPaymentAt DateTime?
+  description   String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  ikiminaId     String        @map("_kf_IKIMINA")
+
+  @@map("ikimina_payments")
+}
+
+enum PaymentMethod {
+  MONTHLY
+  ANNUAL
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  OVERDUE
 }

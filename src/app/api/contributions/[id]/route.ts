@@ -40,12 +40,13 @@ export async function DELETE(
     }
 
     // Delete the contribution
+    // Note: Related penalties will be automatically deleted due to CASCADE constraint
     await prisma.contribution.delete({
       where: { id },
     })
 
     return NextResponse.json(
-      { message: "Contribution deleted successfully" },
+      { message: "Contribution deleted successfully. Related penalties were also removed." },
       { status: 200 }
     )
   } catch (error) {

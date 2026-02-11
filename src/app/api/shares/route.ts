@@ -17,10 +17,10 @@ export async function GET() {
       ikiminaId = session.user.ikiminaId
     }
 
-    // Build where clause - shares belong to an IKIMINA through their season
+    // Build where clause - shares belong to an IKIMINA through their cycle
     const whereClause = ikiminaId
       ? {
-          season: {
+          cycle: {
             ikiminaId,
           },
         }
@@ -38,7 +38,7 @@ export async function GET() {
             isActive: true,
           },
         },
-        season: {
+        cycle: {
           select: {
             id: true,
             name: true,
@@ -54,7 +54,26 @@ export async function GET() {
       },
     })
 
-    return NextResponse.json(shares)
+    // Check payout table to determine which shares have been paid out
+    const shareIds = shares.map(s => s.id)
+    const payouts = await prisma.payout.findMany({
+      where: {
+        shareId: { in: shareIds },
+      },
+      select: {
+        shareId: true,
+      },
+    })
+
+    const paidOutShareIds = new Set(payouts.map(p => p.shareId))
+
+    // Update isPaidOut status based on Payout table records
+    const sharesWithPayoutStatus = shares.map(share => ({
+      ...share,
+      isPaidOut: paidOutShareIds.has(share.id) || share.isPaidOut,
+    }))
+
+    return NextResponse.json(sharesWithPayoutStatus)
   } catch (error) {
     console.error("Error fetching shares:", error)
     return NextResponse.json(
@@ -73,7 +92,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { numberOfShares, ikiminaId, seasonId } = body
+    const { numberOfShares, ikiminaId, cycleId } = body
 
     // Validate required fields
     if (!numberOfShares || numberOfShares < 1) {
@@ -83,9 +102,9 @@ export async function POST(request: Request) {
       )
     }
 
-    if (!seasonId) {
+    if (!cycleId) {
       return NextResponse.json(
-        { error: "Season ID is required" },
+        { error: "Cycle ID is required" },
         { status: 400 }
       )
     }
@@ -112,17 +131,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "IKIMINA not found" }, { status: 404 })
     }
 
-    // Verify season exists and belongs to this IKIMINA
-    const season = await prisma.season.findUnique({
-      where: { id: seasonId },
+    // Verify cycle exists and belongs to this IKIMINA
+    const cycle = await prisma.cycle.findUnique({
+      where: { id: cycleId },
     })
 
-    if (!season) {
-      return NextResponse.json({ error: "Season not found" }, { status: 404 })
+    if (!cycle) {
+      return NextResponse.json({ error: "Cycle not found" }, { status: 404 })
     }
 
-    if (season.ikiminaId !== targetIkiminaId) {
-      return NextResponse.json({ error: "Season does not belong to this IKIMINA" }, { status: 403 })
+    if (cycle.ikiminaId !== targetIkiminaId) {
+      return NextResponse.json({ error: "Cycle does not belong to this IKIMINA" }, { status: 403 })
     }
 
     // Get the last share number globally (across all IKIMINAs)
@@ -145,7 +164,7 @@ export async function POST(request: Request) {
             isActive: true,
             isPaid: false,
             memberId: null, // Unassigned initially
-            seasonId: season.id,
+            cycleId: cycle.id,
           },
         })
         createdShares.push(share)
@@ -163,8 +182,8 @@ export async function POST(request: Request) {
             startShareNumber: nextShareNumber,
             endShareNumber: nextShareNumber + numberOfShares - 1,
             ikiminaId: targetIkiminaId,
-            seasonId: season.id,
-            seasonName: season.name,
+            cycleId: cycle.id,
+            cycleName: cycle.name,
           }),
         },
       })

@@ -4,6 +4,8 @@ import { useState, useEffect } from "react"
 import DashboardLayout from "@/components/DashboardLayout"
 import CurrentCycleWeekBanner from "@/components/CurrentCycleWeekBanner"
 import { ikiminaMenuItems } from "@/lib/ikimina-menu"
+import { MemberRole, getAllRoles, getRoleDisplayName } from "@/lib/permissions"
+import { AddMemberModal, EditMemberModal, ViewMemberModal } from "@/components/IKIMINA/members"
 
 interface Share {
   id: string
@@ -20,7 +22,9 @@ interface Member {
   nid: string | null
   pid: string | null
   address: string | null
+  role: MemberRole
   isActive: boolean
+  isSuspended: boolean
   joinedAt: string
   ikimina: {
     id: string
@@ -53,6 +57,7 @@ export default function MemberManagementClient() {
   const [nid, setNid] = useState("")
   const [pid, setPid] = useState("")
   const [address, setAddress] = useState("")
+  const [role, setRole] = useState<MemberRole>("MEMBER")
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("")
@@ -86,6 +91,7 @@ export default function MemberManagementClient() {
     setNid("")
     setPid("")
     setAddress("")
+    setRole("MEMBER")
     setError("")
   }
 
@@ -109,6 +115,7 @@ export default function MemberManagementClient() {
           nid: nid || null,
           pid: pid || null,
           address: address || null,
+          role,
         }),
       })
 
@@ -150,6 +157,7 @@ export default function MemberManagementClient() {
           nid: nid || null,
           pid: pid || null,
           address: address || null,
+          role,
         }),
       })
 
@@ -198,6 +206,7 @@ export default function MemberManagementClient() {
     setNid(member.nid || "")
     setPid(member.pid || "")
     setAddress(member.address || "")
+    setRole(member.role || "MEMBER")
     setShowEditModal(true)
   }
 
@@ -223,24 +232,35 @@ export default function MemberManagementClient() {
   return (
     <DashboardLayout menuItems={ikiminaMenuItems}>
       <div className="p-3 sm:p-4 md:p-6 lg:p-8 max-w-8xl mx-auto">
-        {/* Current Cycle/Week Banner */}
-        <CurrentCycleWeekBanner />
-        
-        {/* Hero Header */}
-        <div className="bg-gradient-to-r from-gray-600 via-gray-500 to-gray-600 rounded-2xl shadow-xl p-6 sm:p-8 mb-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
+        {/* Hero Header with Cycle/Week Info */}
+        <div className="bg-gradient-to-r from-gray-700 via-gray-600 to-gray-700 rounded-2xl shadow-xl p-6 sm:p-8 mb-6">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+            <div className="flex-1">
               <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2">Member Management</h1>
               <p className="text-gray-100">Manage your IKIMINA members and track their activities</p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <div className="bg-white/20 backdrop-blur-sm px-4 py-2 rounded-xl text-white">
-                <div className="text-xs font-medium opacity-90">Total Members</div>
-                <div className="text-2xl font-bold">{members.length}</div>
+              <div className="flex flex-wrap gap-3 mt-4">
+                <div className="bg-white/20 backdrop-blur-sm px-4 py-2 rounded-xl text-white">
+                  <div className="text-xs font-medium opacity-90">Total Members</div>
+                  <div className="text-2xl font-bold">{members.length}</div>
+                </div>
+                <div className="bg-white/20 backdrop-blur-sm px-4 py-2 rounded-xl text-white">
+                  <div className="text-xs font-medium opacity-90">Active</div>
+                  <div className="text-2xl font-bold">{members.filter(m => m.isActive).length}</div>
+                </div>
               </div>
-              <div className="bg-white/20 backdrop-blur-sm px-4 py-2 rounded-xl text-white">
-                <div className="text-xs font-medium opacity-90">Active</div>
-                <div className="text-2xl font-bold">{members.filter(m => m.isActive).length}</div>
+            </div>
+            
+            {/* Cycle and Week Info */}
+            <div className="flex flex-col sm:flex-row gap-4 lg:min-w-[320px]">
+              <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/20 flex-1">
+                <div className="text-white/80 text-xs font-semibold mb-1">Current Cycle</div>
+                <div className="text-white text-xl font-bold mb-1">Cycle #2</div>
+                <div className="text-white/90 text-sm">Dec 13 - Dec 12, 2026</div>
+              </div>
+              <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/20 flex-1">
+                <div className="text-white/80 text-xs font-semibold mb-1">Current Week</div>
+                <div className="text-white text-xl font-bold mb-1">Week 9</div>
+                <div className="text-white/90 text-sm">Feb 3 - Feb 9</div>
               </div>
             </div>
           </div>
@@ -578,420 +598,65 @@ export default function MemberManagementClient() {
         )}
 
         {/* Add Member Modal */}
-        {showAddModal && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-              <div className="p-6">
-                <div className="flex items-start justify-between mb-4">
-                  <h3 className="text-xl font-semibold text-gray-900">Add New Member</h3>
-                  <button
-                    onClick={() => {
-                      setShowAddModal(false)
-                      resetForm()
-                    }}
-                    className="text-gray-400 hover:text-gray-600"
-                  >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </svg>
-                  </button>
-                </div>
-
-                {error && (
-                  <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                    {error}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Full Name <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Phone <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="tel"
-                      value={phone}
-                      //onChange={(e) => setPhone(e.target.value)}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/[^+\d]/g, '')
-                        setPhone(value)
-                      }}
-                      placeholder="+250788123456"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      National ID
-                    </label>
-                    <input
-                      type="text"
-                      value={nid}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/\D/g, '')
-                        setNid(value)
-                      }}
-                      placeholder="16-digit NID"
-                      maxLength={16}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Passport ID
-                    </label>
-                    <input
-                      type="text"
-                      value={pid}
-                      //onChange={(e) => setPid(e.target.value)}
-                      // Only allow numeric input
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/\D/g, '')
-                        setPid(value)
-                      }}
-                      placeholder="Passport number"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                    />
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
-                    <textarea
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      rows={2}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                  <p className="text-sm text-blue-800">
-                    <strong>Note:</strong> Shares will be assigned to this member in Activity Management after creation.
-                  </p>
-                </div>
-
-                <div className="mt-6 flex gap-3 justify-end">
-                  <button
-                    onClick={() => {
-                      setShowAddModal(false)
-                      resetForm()
-                    }}
-                    className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleAddMember}
-                    className="px-4 py-2 bg-[#0B2C4D] text-white rounded-lg hover:bg-[#083454] transition-colors"
-                  >
-                    Add Member
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        <AddMemberModal
+          showModal={showAddModal}
+          onClose={() => {
+            setShowAddModal(false)
+            resetForm()
+          }}
+          fullName={fullName}
+          setFullName={setFullName}
+          email={email}
+          setEmail={setEmail}
+          phone={phone}
+          setPhone={setPhone}
+          nid={nid}
+          setNid={setNid}
+          pid={pid}
+          setPid={setPid}
+          address={address}
+          setAddress={setAddress}
+          role={role}
+          setRole={setRole}
+          error={error}
+          onSubmit={handleAddMember}
+        />
 
         {/* Edit Member Modal */}
-        {showEditModal && selectedMember && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-              <div className="p-6">
-                <div className="flex items-start justify-between mb-4">
-                  <h3 className="text-xl font-semibold text-gray-900">Edit Member</h3>
-                  <button
-                    onClick={() => {
-                      setShowEditModal(false)
-                      setSelectedMember(null)
-                      resetForm()
-                    }}
-                    className="text-gray-400 hover:text-gray-600"
-                  >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </svg>
-                  </button>
-                </div>
-
-                {error && (
-                  <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                    {error}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Full Name <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Phone <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      National ID
-                    </label>
-                    <input
-                      type="text"
-                      value={nid}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/\D/g, '')
-                        setNid(value)
-                      }}
-                      maxLength={16}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Passport ID
-                    </label>
-                    <input
-                      type="text"
-                      value={pid}
-                      onChange={(e) => setPid(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                    />
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
-                    <textarea
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      rows={2}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-6 flex gap-3 justify-end">
-                  <button
-                    onClick={() => {
-                      setShowEditModal(false)
-                      setSelectedMember(null)
-                      resetForm()
-                    }}
-                    className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleEditMember}
-                    className="px-4 py-2 bg-[#0B2C4D] text-white rounded-lg hover:bg-[#083454] transition-colors"
-                  >
-                    Save Changes
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        <EditMemberModal
+          showModal={showEditModal}
+          onClose={() => {
+            setShowEditModal(false)
+            setSelectedMember(null)
+            resetForm()
+          }}
+          fullName={fullName}
+          setFullName={setFullName}
+          email={email}
+          setEmail={setEmail}
+          phone={phone}
+          setPhone={setPhone}
+          nid={nid}
+          setNid={setNid}
+          pid={pid}
+          setPid={setPid}
+          address={address}
+          setAddress={setAddress}
+          role={role}
+          setRole={setRole}
+          error={error}
+          onSubmit={handleEditMember}
+        />
 
         {/* View Member Modal */}
-        {showViewModal && selectedMember && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-              <div className="p-6">
-                <div className="flex items-start justify-between mb-4">
-                  <h3 className="text-xl font-semibold text-gray-900">Member Details</h3>
-                  <button
-                    onClick={() => {
-                      setShowViewModal(false)
-                      setSelectedMember(null)
-                    }}
-                    className="text-gray-400 hover:text-gray-600"
-                  >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </svg>
-                  </button>
-                </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
-                    <div className="text-gray-900">{selectedMember.fullName}</div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
-                      <div className="text-gray-900">{selectedMember.phone}</div>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                      <div className="text-gray-900">{selectedMember.email || "Not provided"}</div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        National ID
-                      </label>
-                      <div className="text-gray-900">{selectedMember.nid || "Not provided"}</div>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Passport ID
-                      </label>
-                      <div className="text-gray-900">{selectedMember.pid || "Not provided"}</div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
-                    <div className="text-gray-900">{selectedMember.address || "Not provided"}</div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                    <span
-                      className={`inline-block px-3 py-1 text-sm font-semibold rounded-full ${
-                        selectedMember.isActive
-                          ? "bg-green-100 text-green-800"
-                          : "bg-red-100 text-red-800"
-                      }`}
-                    >
-                      {selectedMember.isActive ? "Active" : "Inactive"}
-                    </span>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Shares</label>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedMember.shares.map((share) => (
-                        <span
-                          key={share.id}
-                          className={`px-3 py-1 text-sm rounded-lg ${
-                            share.isActive
-                              ? "bg-blue-100 text-blue-800"
-                              : "bg-gray-100 text-gray-600"
-                          }`}
-                        >
-                          Share #{share.shareNumber}
-                          {share.isPaid && " ✓"}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Total Loans
-                      </label>
-                      <div className="text-2xl font-bold text-gray-900">
-                        {selectedMember._count.loans}
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Penalties
-                      </label>
-                      <div className="text-2xl font-bold text-gray-900">
-                        {selectedMember._count.penalties}
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Joined
-                      </label>
-                      <div className="text-sm text-gray-900">
-                        {new Date(selectedMember.joinedAt).toLocaleDateString()}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-6 flex justify-end">
-                  <button
-                    onClick={() => {
-                      setShowViewModal(false)
-                      setSelectedMember(null)
-                    }}
-                    className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        <ViewMemberModal
+          showModal={showViewModal}
+          onClose={() => {
+            setShowViewModal(false)
+            setSelectedMember(null)
+          }}
+          member={selectedMember}
+        />
       </div>
     </DashboardLayout>
   )

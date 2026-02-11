@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { useSession } from "next-auth/react"
 import DashboardLayout from "@/components/DashboardLayout"
 import { ikiminaMenuItems } from "@/lib/ikimina-menu"
+import { CreateSharesModal, AssignShareModal, BulkAssignSharesModal, MemberAssignSharesModal } from "@/components/IKIMINA/shares"
 
 interface Member {
     id: string
@@ -19,9 +20,9 @@ interface Share {
     isActive: boolean
     isPaid: boolean
     memberId: string | null
-    seasonId: string | null
+    cycleId: string | null
     member: Member | null
-    season: Season | null
+    cycle: Cycle | null
 }
 
 interface IKIMINAInfo {
@@ -31,7 +32,7 @@ interface IKIMINAInfo {
     contributionAmount: number
 }
 
-interface Season {
+interface Cycle {
     id: string
     name: string
     startDate: string
@@ -48,8 +49,8 @@ export default function SharesManagementClient() {
     const [shares, setShares] = useState<Share[]>([])
     const [members, setMembers] = useState<Member[]>([])
     const [ikiminaInfo, setIkiminaInfo] = useState<IKIMINAInfo | null>(null)
-    const [activeSeason, setActiveSeason] = useState<Season | null>(null)
-    const [seasons, setSeasons] = useState<Season[]>([])
+    const [activeCycle, setActiveCycle] = useState<Cycle | null>(null)
+    const [cycles, setCycles] = useState<Cycle[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState("")
     const [successMessage, setSuccessMessage] = useState("")
@@ -60,7 +61,7 @@ export default function SharesManagementClient() {
     const [showBulkAssignModal, setShowBulkAssignModal] = useState(false)
     const [showMemberAssignModal, setShowMemberAssignModal] = useState(false)
     const [numberOfShares, setNumberOfShares] = useState(1)
-    const [selectedSeasonId, setSelectedSeasonId] = useState("")
+    const [selectedCycleId, setSelectedCycleId] = useState("")
     const [shareToAssign, setShareToAssign] = useState<Share | null>(null)
     const [selectedMemberId, setSelectedMemberId] = useState("")
     
@@ -77,7 +78,7 @@ export default function SharesManagementClient() {
     // Filters
     const [statusFilter, setStatusFilter] = useState("")
     const [assignmentFilter, setAssignmentFilter] = useState("")
-    const [seasonFilter, setSeasonFilter] = useState("")
+    const [cycleFilter, setCycleFilter] = useState("")
     const [searchTerm, setSearchTerm] = useState("")
 
     // Pagination
@@ -89,38 +90,38 @@ export default function SharesManagementClient() {
             fetchShares()
             fetchMembers()
             fetchIkiminaInfo()
-            fetchActiveSeason()
-            fetchSeasons()
+            fetchActiveCycle()
+            fetchCycles()
         }
     }, [session])
 
-    const fetchActiveSeason = async () => {
+    const fetchActiveCycle = async () => {
         try {
-            const response = await fetch("/api/seasons/active")
+            const response = await fetch("/api/cycles/active")
             if (!response.ok) return
 
             const data = await response.json()
-            setActiveSeason(data)
+            setActiveCycle(data)
         } catch (err) {
-            console.error("Failed to fetch active season:", err)
+            console.error("Failed to fetch active cycle:", err)
         }
     }
 
-    const fetchSeasons = async () => {
+    const fetchCycles = async () => {
         try {
-            const response = await fetch("/api/seasons")
+            const response = await fetch("/api/cycles")
             if (!response.ok) return
 
             const data = await response.json()
-            setSeasons(data)
+            setCycles(data)
 
-            // Set default to active season if exists
-            const active = data.find((s: Season) => s.isActive)
+            // Set default to active cycle if exists
+            const active = data.find((s: Cycle) => s.isActive)
             if (active) {
-                setSelectedSeasonId(active.id)
+                setSelectedCycleId(active.id)
             }
         } catch (err) {
-            console.error("Failed to fetch seasons:", err)
+            console.error("Failed to fetch cycles:", err)
         }
     }
 
@@ -178,15 +179,15 @@ export default function SharesManagementClient() {
                 return
             }
 
-            if (!selectedSeasonId) {
-                setError("Please select a season")
+            if (!selectedCycleId) {
+                setError("Please select a cycle")
                 return
             }
 
             const response = await fetch("/api/shares", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ numberOfShares, seasonId: selectedSeasonId }),
+                body: JSON.stringify({ numberOfShares, cycleId: selectedCycleId }),
             })
 
             const data = await response.json()
@@ -195,13 +196,13 @@ export default function SharesManagementClient() {
                 throw new Error(data.error || "Failed to create shares")
             }
 
-            const selectedSeason = seasons.find(s => s.id === selectedSeasonId)
-            setSuccessMessage(`Successfully created ${numberOfShares} shares for ${selectedSeason?.name}`)
+            const selectedCycle = cycles.find(s => s.id === selectedCycleId)
+            setSuccessMessage(`Successfully created ${numberOfShares} shares for ${selectedCycle?.name}`)
             setShowCreateModal(false)
             setNumberOfShares(1)
             fetchShares()
-            fetchActiveSeason()
-            fetchSeasons()
+            fetchActiveCycle()
+            fetchCycles()
             setTimeout(() => setSuccessMessage(""), 3000)
         } catch (err) {
             setError(err instanceof Error ? err.message : "An error occurred")
@@ -285,18 +286,18 @@ export default function SharesManagementClient() {
                 return
             }
 
-            // Check if all share numbers exist in the active season
+            // Check if all share numbers exist in the active cycle
             const invalidNumbers = inputNumbers.filter(num => 
-                !activeSeasonShares.some(share => share.shareNumber === num)
+                !activeCycleShares.some(share => share.shareNumber === num)
             )
             if (invalidNumbers.length > 0) {
-                setBulkAssignError(`Invalid share numbers: ${invalidNumbers.join(", ")}. These shares don't exist in the active season (${activeSeason?.name}).`)
+                setBulkAssignError(`Invalid share numbers: ${invalidNumbers.join(", ")}. These shares don't exist in the active cycle (${activeCycle?.name}).`)
                 return
             }
 
             // Check if any shares are already assigned to a different member
             const alreadyAssigned = inputNumbers.filter(num => {
-                const share = activeSeasonShares.find(s => s.shareNumber === num)
+                const share = activeCycleShares.find(s => s.shareNumber === num)
                 return share?.memberId && share.memberId !== bulkAssignMemberId
             })
             if (alreadyAssigned.length > 0) {
@@ -306,7 +307,7 @@ export default function SharesManagementClient() {
 
             // Assign all shares
             const assignPromises = inputNumbers.map(async (shareNumber) => {
-                const share = activeSeasonShares.find(s => s.shareNumber === shareNumber)
+                const share = activeCycleShares.find(s => s.shareNumber === shareNumber)
                 if (!share) return null
 
                 const response = await fetch(`/api/shares/${share.id}`, {
@@ -429,7 +430,7 @@ export default function SharesManagementClient() {
     }
 
     const selectAllUnassignedShares = () => {
-        const unassignedShares = activeSeasonShares.filter(s => !s.memberId)
+        const unassignedShares = activeCycleShares.filter(s => !s.memberId)
         setSelectedShareIds(unassignedShares.map(s => s.id))
     }
 
@@ -448,9 +449,9 @@ export default function SharesManagementClient() {
             (assignmentFilter === "assigned" && share.memberId !== null) ||
             (assignmentFilter === "unassigned" && share.memberId === null)
 
-        const matchesSeason =
-            seasonFilter === "" ||
-            share.seasonId === seasonFilter
+        const matchesCycle =
+            cycleFilter === "" ||
+            share.cycleId === cycleFilter
 
         const matchesSearch =
             searchTerm === "" ||
@@ -458,7 +459,7 @@ export default function SharesManagementClient() {
             share.member?.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
             share.member?.phone.includes(searchTerm)
 
-        return matchesStatus && matchesAssignment && matchesSeason && matchesSearch
+        return matchesStatus && matchesAssignment && matchesCycle && matchesSearch
     })
 
     // Pagination calculations
@@ -470,10 +471,10 @@ export default function SharesManagementClient() {
     // Reset to page 1 when filters change
     useEffect(() => {
         setCurrentPage(1)
-    }, [statusFilter, assignmentFilter, seasonFilter, searchTerm])
+    }, [statusFilter, assignmentFilter, cycleFilter, searchTerm])
 
-    // Get shares for active season only
-    const activeSeasonShares = activeSeason ? shares.filter((s) => s.seasonId === activeSeason.id) : []
+    // Get shares for active cycle only
+    const activeCycleShares = activeCycle ? shares.filter((s) => s.cycleId === activeCycle.id) : []
     
     const stats = {
         total: shares.length,
@@ -481,7 +482,7 @@ export default function SharesManagementClient() {
         unassigned: shares.filter((s) => s.memberId === null).length,
         active: shares.filter((s) => s.isActive).length,
         activeMembers: members.length,
-        activeSeasonShares: activeSeasonShares.length,
+        activeCycleShares: activeCycleShares.length,
     }
 
     return (
@@ -515,7 +516,7 @@ export default function SharesManagementClient() {
                 <div className="flex flex-col sm:flex-row gap-3 mb-6">
                     <button
                         onClick={() => setShowMemberAssignModal(true)}
-                        disabled={!activeSeason || activeSeasonShares.length === 0}
+                        disabled={!activeCycle || activeCycleShares.length === 0}
                         className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-gray-600 to-gray-700 text-white rounded-xl hover:from-gray-700 hover:to-gray-800 transition-all shadow-lg hover:shadow-xl font-semibold whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -534,31 +535,31 @@ export default function SharesManagementClient() {
                     </button>
                 </div>
 
-                {/* Active Season Status Message */}
-                {!activeSeason ? (
+                {/* Active Cycle Status Message */}
+                {!activeCycle ? (
                     <div className="mb-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                         <div className="flex items-start gap-3">
                             <svg className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                             </svg>
                             <div className="flex-1">
-                                <h3 className="text-sm font-semibold text-yellow-900 mb-1">No Active Season</h3>
+                                <h3 className="text-sm font-semibold text-yellow-900 mb-1">No Active Cycle</h3>
                                 <p className="text-sm text-yellow-800">
-                                    Please create and activate a season first before creating and assigning shares. Go to <strong>Season Management</strong> to create a season.
+                                    Please create and activate a cycle first before creating and assigning shares. Go to <strong>Cycle Management</strong> to create a cycle.
                                 </p>
                             </div>
                         </div>
                     </div>
-                ) : activeSeasonShares.length === 0 ? (
+                ) : activeCycleShares.length === 0 ? (
                     <div className="mb-6 bg-orange-50 border border-orange-200 rounded-lg p-4">
                         <div className="flex items-start gap-3">
                             <svg className="w-5 h-5 text-orange-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                             <div className="flex-1">
-                                <h3 className="text-sm font-semibold text-orange-900 mb-1">No Shares in Active Season</h3>
+                                <h3 className="text-sm font-semibold text-orange-900 mb-1">No Shares in Active Cycle</h3>
                                 <p className="text-sm text-orange-800">
-                                    The active season <strong>{activeSeason.name}</strong> doesn't have any shares yet. Use the "Create Shares" button below to create shares for this season, then you can assign them to members.
+                                    The active cycle <strong>{activeCycle.name}</strong> doesn't have any shares yet. Use the "Create Shares" button below to create shares for this cycle, then you can assign them to members.
                                 </p>
                             </div>
                         </div>
@@ -577,15 +578,15 @@ export default function SharesManagementClient() {
                             <div className="flex items-center justify-between mb-3">
                                 <h3 className="text-sm font-semibold text-blue-900">Understanding Shares & Cycles</h3>
                                 <div className="flex items-center gap-3">
-                                    {activeSeason && (
+                                    {activeCycle && (
                                         <div className="flex items-center gap-1.5 bg-gradient-to-r from-purple-100 to-pink-100 px-3 py-1.5 rounded-full border border-purple-300">
                                             <svg className="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                             </svg>
                                             <div className="flex flex-col">
-                                                <span className="font-bold text-purple-900 text-xs leading-tight">{activeSeason.name}</span>
+                                                <span className="font-bold text-purple-900 text-xs leading-tight">{activeCycle.name}</span>
                                                 <span className="text-[10px] text-purple-700 leading-tight">
-                                                    {new Date(activeSeason.startDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {new Date(activeSeason.endDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                                                    {new Date(activeCycle.startDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {new Date(activeCycle.endDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
                                                 </span>
                                             </div>
                                             <svg className="w-3 h-3 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -624,18 +625,17 @@ export default function SharesManagementClient() {
                             </div>
                             <div className="space-y-2 text-sm text-blue-800">
                                 <p>
-                                    <strong>Season:</strong> The overall period (e.g., Dec 2025 - Dec 2026 = 52 weeks) during which
-                                    shares are active and the rotation system operates. All shares created belong to the active season.
+                                    <strong>Active Cycle:</strong> The current active cycle period during which shares are active and the rotation system operates. All shares created belong to the active cycle.
                                 </p>
                                 <p>
                                     <strong>Shares:</strong> Each share represents a member's position in the payout rotation order.
                                     Share #1 receives payout first, Share #2 second, and so on. Members can own multiple shares to
-                                    receive payouts multiple times during the season.
+                                    receive payouts multiple times during the cycle.
                                 </p>
                                 <p>
-                                    <strong>Cycle:</strong> The interval period (weekly, monthly, etc.) within the season when
+                                    <strong>Cycles:</strong> The interval period (weekly, monthly, etc.) when
                                     contributions are collected and payouts are distributed. Each cycle, the next share number in
-                                    sequence receives the payout until all shares complete their rotation in the season.
+                                    sequence receives the payout until all shares complete their rotation in the cycle.
                                 </p>
                             </div>
                         </div>
@@ -663,9 +663,9 @@ export default function SharesManagementClient() {
                             <div>
                                 <p className="text-sm font-medium text-gray-600 mb-1">Total Shares</p>
                                 <p className="text-2xl font-bold bg-gradient-to-r from-gray-600 to-gray-700 bg-clip-text text-transparent">{stats.total}</p>
-                                {activeSeason && stats.activeSeasonShares > 0 && (
+                                {activeCycle && stats.activeCycleShares > 0 && (
                                     <p className="text-xs text-purple-600 font-medium mt-1">
-                                        {stats.activeSeasonShares} in {activeSeason.name}
+                                        {stats.activeCycleShares} in {activeCycle.name}
                                     </p>
                                 )}
                             </div>
@@ -739,16 +739,16 @@ export default function SharesManagementClient() {
 
                         {/* Filters */}
                         <div className="flex flex-col sm:flex-row gap-3">
-                            {/* Season Filter */}
+                            {/* Cycle Filter */}
                             <select
-                                value={seasonFilter}
-                                onChange={(e) => setSeasonFilter(e.target.value)}
+                                value={cycleFilter}
+                                onChange={(e) => setCycleFilter(e.target.value)}
                                 className="px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-gray-500 focus:border-transparent outline-none text-sm text-gray-900 bg-white transition-all"
                             >
-                                <option value="">All Seasons</option>
-                                {seasons.map((season) => (
-                                    <option key={season.id} value={season.id}>
-                                        {season.name} ({season._count?.shares || 0} shares)
+                                <option value="">All Cycles</option>
+                                {cycles.map((cycle) => (
+                                    <option key={cycle.id} value={cycle.id}>
+                                        {cycle.name} ({cycle._count?.shares || 0} shares)
                                     </option>
                                 ))}
                             </select>
@@ -799,15 +799,15 @@ export default function SharesManagementClient() {
                             <div className="flex-1">
                                 <p className="text-base font-bold text-blue-900 mb-2">📋 How to Assign Shares to Members</p>
                                 <ol className="text-sm text-blue-800 space-y-2 list-decimal list-inside">
-                                    <li><strong>Create a Season first</strong> using the "Create Season" button above</li>
-                                    <li><strong>Create Shares</strong> using the "Create Shares" button and select your season</li>
+                                    <li><strong>Create a Cycle first</strong> using the "Create Cycle" button above</li>
+                                    <li><strong>Create Shares</strong> using the "Create Shares" button and select your cycle</li>
                                     <li><strong>Assign buttons will appear</strong> in the table below in the "Actions" column</li>
                                     <li>Click <span className="inline-flex items-center px-2 py-1 bg-[#0B2C4D] text-white text-xs rounded font-semibold">Assign</span> button to assign a share to a member</li>
                                 </ol>
                                 <div className="mt-3 p-3 bg-white border border-blue-200 rounded">
                                     <p className="text-xs text-gray-700 font-medium mb-2">Example table row after creating shares:</p>
                                     <div className="text-xs text-gray-600 font-mono">
-                                        <span className="font-bold text-[#0B2C4D]">#1</span> | Season 2025 | <span className="text-orange-600">Unassigned</span> | Active | <span className="bg-[#0B2C4D] text-white px-2 py-1 rounded">Assign</span>
+                                        <span className="font-bold text-[#0B2C4D]">#1</span> | Cycle 2025 | <span className="text-orange-600">Unassigned</span> | Active | <span className="bg-[#0B2C4D] text-white px-2 py-1 rounded">Assign</span>
                                     </div>
                                 </div>
                             </div>
@@ -836,7 +836,7 @@ export default function SharesManagementClient() {
                                                 Share #
                                             </th>
                                             <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
-                                                Season
+                                                Active Cycle
                                             </th>
                                             <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">
                                                 Assigned To
@@ -858,12 +858,12 @@ export default function SharesManagementClient() {
                                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                                         </svg>
                                                         <p className="text-gray-500 font-medium text-lg">
-                                                            {searchTerm || seasonFilter || assignmentFilter || statusFilter
+                                                            {searchTerm || cycleFilter || assignmentFilter || statusFilter
                                                                 ? "No shares match your filters"
                                                                 : "No shares found"}
                                                         </p>
                                                         <p className="text-gray-400 text-sm mt-1">
-                                                            {searchTerm || seasonFilter || assignmentFilter || statusFilter
+                                                            {searchTerm || cycleFilter || assignmentFilter || statusFilter
                                                                 ? "Try adjusting your search or filters"
                                                                 : "Create shares to get started"}
                                                         </p>
@@ -885,11 +885,11 @@ export default function SharesManagementClient() {
                                                         </td>
                                                         <td className="px-6 py-4 whitespace-nowrap">
                                                             <div className="text-sm font-medium text-gray-900">
-                                                                {share.season?.name || 'N/A'}
+                                                                {share.cycle?.name || 'N/A'}
                                                             </div>
-                                                            {share.season && (
+                                                            {share.cycle && (
                                                                 <div className="text-xs text-gray-500">
-                                                                    {new Date(share.season.startDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                                                                    {new Date(share.cycle.startDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
                                                                 </div>
                                                             )}
                                                         </td>
@@ -979,7 +979,7 @@ export default function SharesManagementClient() {
                         <div className="md:hidden space-y-4">
                             {filteredShares.length === 0 ? (
                                 <div className="bg-white rounded-lg shadow-md border border-gray-200 p-6 text-center text-gray-500">
-                                    {searchTerm || seasonFilter || assignmentFilter || statusFilter
+                                    {searchTerm || cycleFilter || assignmentFilter || statusFilter
                                         ? "No shares match your filters"
                                         : "No shares found. Create shares in Shares Management first."}
                                 </div>
@@ -1005,9 +1005,9 @@ export default function SharesManagementClient() {
                                                             {share.isActive ? "Active" : "Inactive"}
                                                         </span>
                                                     </div>
-                                                    {share.season && (
+                                                    {share.cycle && (
                                                         <p className="text-xs text-gray-500 mb-2">
-                                                            {share.season.name} • {new Date(share.season.startDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                                                            {share.cycle.name} • {new Date(share.cycle.startDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
                                                         </p>
                                                     )}
                                                     {share.member ? (
@@ -1163,507 +1163,67 @@ export default function SharesManagementClient() {
                 )}
 
                 {/* Create Shares Modal */}
-                {showCreateModal && (
-                    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                        <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
-                            <div className="p-6">
-                                <div className="flex items-start justify-between mb-4">
-                                    <h3 className="text-xl font-semibold text-gray-900">Create New Shares</h3>
-                                    <button
-                                        onClick={() => {
-                                            setShowCreateModal(false)
-                                            setNumberOfShares(1)
-                                            setSelectedSeasonId("")
-                                            setError("")
-                                        }}
-                                        className="text-gray-400 hover:text-gray-600"
-                                    >
-                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                                strokeWidth={2}
-                                                d="M6 18L18 6M6 6l12 12"
-                                            />
-                                        </svg>
-                                    </button>
-                                </div>
-
-                                {error && (
-                                    <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                                        {error}
-                                    </div>
-                                )}
-
-                                <div className="mb-4">
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Select Season <span className="text-red-500">*</span>
-                                    </label>
-                                    <select
-                                        value={selectedSeasonId}
-                                        onChange={(e) => setSelectedSeasonId(e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                                    >
-                                        <option value="">Choose a season...</option>
-                                        {seasons.map((season) => (
-                                            <option key={season.id} value={season.id}>
-                                                {season.name} ({new Date(season.startDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {new Date(season.endDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })})
-                                                {season.isActive && " - Active"}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <p className="mt-2 text-sm text-gray-600">
-                                        Select the season for these shares. Create seasons in Season Management.
-                                    </p>
-                                </div>
-
-                                <div className="mb-4">
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Number of Shares <span className="text-red-500">*</span>
-                                    </label>
-                                    <input
-                                        type="number"
-                                        value={numberOfShares}
-                                        onChange={(e) => setNumberOfShares(parseInt(e.target.value) || 1)}
-                                        min="1"
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                                    />
-                                    <p className="mt-2 text-sm text-gray-600">
-                                        Shares will be numbered sequentially starting from{" "}
-                                        <span className="font-semibold">#{shares.length + 1}</span>
-                                    </p>
-                                    <p className="mt-1 text-xs text-gray-500">
-                                        Each share represents one position in the payout rotation cycle
-                                    </p>
-                                </div>
-
-                                <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg mb-4">
-                                    <p className="text-sm text-blue-800">
-                                        <strong>Note:</strong> Created shares will be unassigned. Assign them to members
-                                        in Activity Management to include them in the rotation cycle.
-                                    </p>
-                                </div>
-
-                                <div className="flex gap-3 justify-end">
-                                    <button
-                                        onClick={() => {
-                                            setShowCreateModal(false)
-                                            setNumberOfShares(1)
-                                            setSelectedSeasonId("")
-                                            setError("")
-                                        }}
-                                        className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        onClick={handleCreateShares}
-                                        className="px-4 py-2 bg-[#0B2C4D] text-white rounded-lg hover:bg-[#083454] transition-colors"
-                                    >
-                                        Create Shares
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
+                <CreateSharesModal
+                    showCreateModal={showCreateModal}
+                    setShowCreateModal={setShowCreateModal}
+                    numberOfShares={numberOfShares}
+                    setNumberOfShares={setNumberOfShares}
+                    selectedCycleId={selectedCycleId}
+                    setSelectedCycleId={setSelectedCycleId}
+                    cycles={cycles}
+                    shares={shares}
+                    error={error}
+                    setError={setError}
+                    handleCreateShares={handleCreateShares}
+                />
 
                 {/* Assign Share Modal */}
-                {showAssignModal && shareToAssign && (
-                    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                        <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
-                            <div className="p-6">
-                                <div className="flex items-start justify-between mb-4">
-                                    <h3 className="text-xl font-semibold text-gray-900">
-                                        Assign Share #{shareToAssign.shareNumber}
-                                    </h3>
-                                    <button
-                                        onClick={() => {
-                                            setShowAssignModal(false)
-                                            setShareToAssign(null)
-                                            setSelectedMemberId("")
-                                            setError("")
-                                        }}
-                                        className="text-gray-400 hover:text-gray-600"
-                                    >
-                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                        </svg>
-                                    </button>
-                                </div>
-
-                                {error && (
-                                    <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                                        {error}
-                                    </div>
-                                )}
-
-                                {shareToAssign.member && (
-                                    <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                                        <p className="text-sm text-blue-800">
-                                            <strong>Currently assigned to:</strong> {shareToAssign.member.fullName}
-                                        </p>
-                                        <p className="text-xs text-blue-600 mt-1">{shareToAssign.member.phone}</p>
-                                    </div>
-                                )}
-
-                                <div className="mb-4">
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Select Member
-                                    </label>
-                                    <select
-                                        value={selectedMemberId}
-                                        onChange={(e) => setSelectedMemberId(e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                                    >
-                                        <option value="">-- Unassign Share --</option>
-                                        {members.map((member) => (
-                                            <option key={member.id} value={member.id}>
-                                                {member.fullName} - {member.phone}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <p className="mt-2 text-sm text-gray-600">
-                                        {selectedMemberId
-                                            ? "This share will be assigned to the selected member"
-                                            : "Leave unselected to unassign this share"}
-                                    </p>
-                                </div>
-
-                                <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg mb-4">
-                                    <p className="text-sm text-yellow-800">
-                                        <strong>Note:</strong> Members can own multiple shares. Each share represents a position in the payout rotation.
-                                    </p>
-                                </div>
-
-                                <div className="flex gap-3 justify-end">
-                                    <button
-                                        onClick={() => {
-                                            setShowAssignModal(false)
-                                            setShareToAssign(null)
-                                            setSelectedMemberId("")
-                                            setError("")
-                                        }}
-                                        className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        onClick={handleAssignShare}
-                                        className="px-4 py-2 bg-[#0B2C4D] text-white rounded-lg hover:bg-[#083454] transition-colors"
-                                    >
-                                        {selectedMemberId ? "Assign Share" : "Unassign Share"}
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
+                <AssignShareModal
+                    showAssignModal={showAssignModal}
+                    setShowAssignModal={setShowAssignModal}
+                    shareToAssign={shareToAssign}
+                    setShareToAssign={setShareToAssign}
+                    selectedMemberId={selectedMemberId}
+                    setSelectedMemberId={setSelectedMemberId}
+                    members={members}
+                    error={error}
+                    setError={setError}
+                    handleAssignShare={handleAssignShare}
+                />
 
                 {/* Bulk Assign Shares Modal */}
-                {showBulkAssignModal && (
-                    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                        <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-                            <div className="p-6">
-                                <div className="flex items-start justify-between mb-4">
-                                    <div>
-                                        <h3 className="text-xl font-semibold text-gray-900">
-                                            Bulk Assign Shares by Number
-                                        </h3>
-                                        <p className="text-sm text-gray-600 mt-1">
-                                            Assign multiple share numbers to one member
-                                        </p>
-                                    </div>
-                                    <button
-                                        onClick={() => {
-                                            setShowBulkAssignModal(false)
-                                            setBulkAssignMemberId("")
-                                            setShareNumbersInput("")
-                                            setBulkAssignError("")
-                                        }}
-                                        className="text-gray-400 hover:text-gray-600"
-                                    >
-                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                        </svg>
-                                    </button>
-                                </div>
-
-                                {bulkAssignError && (
-                                    <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                                        {bulkAssignError}
-                                    </div>
-                                )}
-
-                                <div className="mb-4">
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Select Member <span className="text-red-500">*</span>
-                                    </label>
-                                    <select
-                                        value={bulkAssignMemberId}
-                                        onChange={(e) => setBulkAssignMemberId(e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                                    >
-                                        <option value="">-- Select a Member --</option>
-                                        {members.map((member) => (
-                                            <option key={member.id} value={member.id}>
-                                                {member.fullName} - {member.phone}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div className="mb-4">
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Share Numbers <span className="text-red-500">*</span>
-                                    </label>
-                                    <textarea
-                                        value={shareNumbersInput}
-                                        onChange={(e) => setShareNumbersInput(e.target.value)}
-                                        placeholder="Enter share numbers separated by commas or spaces&#10;Example: 3, 4, 6, 38, 90"
-                                        rows={4}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white font-mono"
-                                    />
-                                    <p className="mt-2 text-sm text-gray-600">
-                                        Enter the share numbers you want to assign, separated by commas or spaces
-                                    </p>
-                                </div>
-
-                                <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                                    <h4 className="text-sm font-semibold text-blue-900 mb-2">System Validation:</h4>
-                                    <ul className="text-sm text-blue-800 space-y-1">
-                                        <li className="flex items-start gap-2">
-                                            <svg className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                            </svg>
-                                            <span>All numbers must be unique (no duplicates)</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <svg className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                            </svg>
-                                            <span>All numbers must exist in the system (range 1-{shares.length})</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <svg className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                            </svg>
-                                            <span>None of the shares can be assigned to other members</span>
-                                        </li>
-                                    </ul>
-                                </div>
-
-                                <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                                    <p className="text-sm text-yellow-800">
-                                        <strong>Note:</strong> You can reassign shares already assigned to this same member.
-                                    </p>
-                                </div>
-
-                                {bulkAssignMemberId && shareNumbersInput && (
-                                    <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
-                                        <p className="text-sm text-green-800">
-                                            <strong>Preview:</strong> Assigning {shareNumbersInput.split(/[,\s]+/).filter(n => n).length} share(s) to{" "}
-                                            {members.find(m => m.id === bulkAssignMemberId)?.fullName}
-                                        </p>
-                                    </div>
-                                )}
-
-                                <div className="flex gap-3 justify-end">
-                                    <button
-                                        onClick={() => {
-                                            setShowBulkAssignModal(false)
-                                            setBulkAssignMemberId("")
-                                            setShareNumbersInput("")
-                                            setBulkAssignError("")
-                                        }}
-                                        className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        onClick={handleBulkAssignShares}
-                                        className="px-4 py-2 bg-[#0B2C4D] text-white rounded-lg hover:bg-[#083454] transition-colors font-medium"
-                                    >
-                                        Assign Shares
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
+                <BulkAssignSharesModal
+                    showBulkAssignModal={showBulkAssignModal}
+                    setShowBulkAssignModal={setShowBulkAssignModal}
+                    bulkAssignMemberId={bulkAssignMemberId}
+                    setBulkAssignMemberId={setBulkAssignMemberId}
+                    shareNumbersInput={shareNumbersInput}
+                    setShareNumbersInput={setShareNumbersInput}
+                    bulkAssignError={bulkAssignError}
+                    setBulkAssignError={setBulkAssignError}
+                    members={members}
+                    shares={shares}
+                    handleBulkAssignShares={handleBulkAssignShares}
+                />
 
                 {/* Member Assign Shares Modal */}
-                {showMemberAssignModal && (
-                    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                        <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-                            <div className="p-6 border-b border-gray-200">
-                                <div className="flex items-start justify-between">
-                                    <div>
-                                        <h3 className="text-xl font-semibold text-gray-900">
-                                            Assign Shares to Member
-                                        </h3>
-                                        <p className="text-sm text-gray-600 mt-1">
-                                            Select a member and choose shares to assign
-                                        </p>
-                                    </div>
-                                    <button
-                                        onClick={() => {
-                                            setShowMemberAssignModal(false)
-                                            setMemberAssignMemberId("")
-                                            setSelectedShareIds([])
-                                            setMemberAssignError("")
-                                        }}
-                                        className="text-gray-400 hover:text-gray-600"
-                                    >
-                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                        </svg>
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="flex-1 overflow-y-auto p-6">
-                                {memberAssignError && (
-                                    <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                                        {memberAssignError}
-                                    </div>
-                                )}
-
-                                <div className="mb-6">
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Select Member <span className="text-red-500">*</span>
-                                    </label>
-                                    <select
-                                        value={memberAssignMemberId}
-                                        onChange={(e) => {
-                                            setMemberAssignMemberId(e.target.value)
-                                            setSelectedShareIds([])
-                                        }}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0B2C4D] outline-none text-gray-900 bg-white"
-                                    >
-                                        <option value="">-- Select a Member --</option>
-                                        {members.map((member) => (
-                                            <option key={member.id} value={member.id}>
-                                                {member.fullName} - {member.phone}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                {memberAssignMemberId && (
-                                    <>
-                                        <div className="mb-4 flex items-center justify-between">
-                                            <h4 className="text-sm font-semibold text-gray-900">
-                                                Select Shares ({selectedShareIds.length} selected)
-                                            </h4>
-                                            <div className="flex gap-2">
-                                                <button
-                                                    onClick={selectAllUnassignedShares}
-                                                    className="text-sm text-blue-600 hover:text-blue-800 font-medium"
-                                                >
-                                                    Select All Unassigned
-                                                </button>
-                                                <span className="text-gray-300">|</span>
-                                                <button
-                                                    onClick={clearShareSelection}
-                                                    className="text-sm text-gray-600 hover:text-gray-800 font-medium"
-                                                >
-                                                    Clear Selection
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-96 overflow-y-auto border border-gray-200 rounded-lg p-4">
-                                            {activeSeasonShares
-                                                .sort((a, b) => a.shareNumber - b.shareNumber)
-                                                .map((share) => {
-                                                    const isAlreadyAssignedToOther = !!(share.memberId && share.memberId !== memberAssignMemberId)
-                                                    const isSelected = selectedShareIds.includes(share.id)
-                                                    
-                                                    return (
-                                                        <label
-                                                            key={share.id}
-                                                            className={`relative flex items-start p-3 border rounded-lg cursor-pointer transition-all ${
-                                                                isAlreadyAssignedToOther
-                                                                    ? "bg-gray-100 border-gray-300 cursor-not-allowed opacity-60"
-                                                                    : isSelected
-                                                                    ? "bg-blue-50 border-blue-500 shadow-sm"
-                                                                    : "bg-white border-gray-300 hover:border-blue-400 hover:bg-blue-50"
-                                                            }`}
-                                                        >
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={isSelected}
-                                                                onChange={() => !isAlreadyAssignedToOther && toggleShareSelection(share.id)}
-                                                                disabled={isAlreadyAssignedToOther}
-                                                                className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                                                            />
-                                                            <div className="ml-3 flex-1">
-                                                                <div className="flex items-center gap-2 mb-1">
-                                                                    <span className="font-bold text-[#0B2C4D]">
-                                                                        #{share.shareNumber}
-                                                                    </span>
-                                                                    {share.isActive ? (
-                                                                        <span className="px-1.5 py-0.5 text-xs bg-green-100 text-green-800 rounded">Active</span>
-                                                                    ) : (
-                                                                        <span className="px-1.5 py-0.5 text-xs bg-red-100 text-red-800 rounded">Inactive</span>
-                                                                    )}
-                                                                </div>
-                                                                <div className="text-xs text-gray-600">
-                                                                    {share.season?.name || 'No Season'}
-                                                                </div>
-                                                                {share.member && (
-                                                                    <div className="text-xs text-gray-500 mt-1">
-                                                                        {share.memberId === memberAssignMemberId ? (
-                                                                            <span className="text-blue-600 font-medium">Already assigned to this member</span>
-                                                                        ) : (
-                                                                            <span className="text-red-600">Assigned to {share.member.fullName}</span>
-                                                                        )}
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        </label>
-                                                    )
-                                                })}
-                                        </div>
-
-                                        {selectedShareIds.length > 0 && (
-                                            <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
-                                                <p className="text-sm text-green-800">
-                                                    <strong>Selected:</strong> {selectedShareIds.length} share(s) will be assigned to{" "}
-                                                    {members.find(m => m.id === memberAssignMemberId)?.fullName}
-                                                </p>
-                                            </div>
-                                        )}
-                                    </>
-                                )}
-                            </div>
-
-                            <div className="p-6 border-t border-gray-200 bg-gray-50">
-                                <div className="flex gap-3 justify-end">
-                                    <button
-                                        onClick={() => {
-                                            setShowMemberAssignModal(false)
-                                            setMemberAssignMemberId("")
-                                            setSelectedShareIds([])
-                                            setMemberAssignError("")
-                                        }}
-                                        className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        onClick={handleMemberAssignShares}
-                                        disabled={!memberAssignMemberId || selectedShareIds.length === 0}
-                                        className="px-6 py-2 bg-[#0B2C4D] text-white rounded-lg hover:bg-[#083454] transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                                    >
-                                        Assign {selectedShareIds.length > 0 ? `${selectedShareIds.length} Share${selectedShareIds.length > 1 ? 's' : ''}` : 'Shares'}
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
+                <MemberAssignSharesModal
+                    showMemberAssignModal={showMemberAssignModal}
+                    setShowMemberAssignModal={setShowMemberAssignModal}
+                    memberAssignMemberId={memberAssignMemberId}
+                    setMemberAssignMemberId={setMemberAssignMemberId}
+                    selectedShareIds={selectedShareIds}
+                    setSelectedShareIds={setSelectedShareIds}
+                    memberAssignError={memberAssignError}
+                    setMemberAssignError={setMemberAssignError}
+                    members={members}
+                    shares={shares}
+                    activeCycleShares={activeCycleShares}
+                    handleMemberAssignShares={handleMemberAssignShares}
+                    toggleShareSelection={toggleShareSelection}
+                    selectAllUnassignedShares={selectAllUnassignedShares}
+                    clearShareSelection={clearShareSelection}
+                />
             </div>
         </DashboardLayout>
     )

@@ -2,6 +2,10 @@ import { NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import bcrypt from "bcryptjs"
+
+// Default password for new members
+const DEFAULT_PASSWORD = "Pace1234"
 
 export async function GET(request: Request) {
   try {
@@ -88,6 +92,7 @@ export async function POST(request: Request) {
       nid,
       pid,
       address,
+      role,
       ikiminaId,
     } = body
 
@@ -168,6 +173,9 @@ export async function POST(request: Request) {
 
     // Create member (shares will be assigned in Activity Management)
     const member = await prisma.$transaction(async (tx) => {
+      // Hash the default password
+      const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, 10)
+
       const newMember = await tx.member.create({
         data: {
           fullName,
@@ -176,6 +184,8 @@ export async function POST(request: Request) {
           nid: nid || null,
           pid: pid || null,
           address: address || null,
+          role: role || "MEMBER",
+          passwordHash,
           ikiminaId: targetIkiminaId,
         },
         include: {

@@ -83,6 +83,18 @@ export async function POST(request: NextRequest) {
 
     const memberShareIds = memberShares.map(s => s.id)
 
+    // Check if any of the requested shares are already paid out
+    const requestedShares = memberShares.filter(s => shareIdsToProcess.includes(s.id))
+    const paidOutShares = requestedShares.filter(s => s.isPaidOut)
+    
+    if (paidOutShares.length > 0) {
+      const paidOutShareNumbers = paidOutShares.map(s => `#${s.shareNumber}`).join(', ')
+      return NextResponse.json(
+        { error: `Cannot create double purchase request for paid out shares: ${paidOutShareNumbers}` },
+        { status: 400 }
+      )
+    }
+
     // Check for unpaid penalties first
     const penalties = await prisma.penalty.findMany({
       where: {
