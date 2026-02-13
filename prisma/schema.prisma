@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -74,6 +74,7 @@ model IKIMINA {
   seasons              Season[]
   shareAmounts         ShareAmount[]
   users                User[]
+  ikiminaPayments      IkiminaPayment[]
 
   @@map("ikiminas")
 }
@@ -487,6 +488,7 @@ model IkiminaPayment {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
   ikiminaId     String        @map("_kf_IKIMINA")
+  ikimina       IKIMINA       @relation(fields: [ikiminaId], references: [id], onDelete: Cascade)
 
   @@map("ikimina_payments")
 }

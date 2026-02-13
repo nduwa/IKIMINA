@@ -22,7 +22,7 @@ export async function GET() {
           select: {
             id: true,
             name: true,
-            phone: true,
+            registrationNumber: true,
           },
         },
       },
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     }
 
     // Verify IKIMINA exists
-    const ikimina = await prisma.ikimina.findUnique({
+    const ikimina = await prisma.iKIMINA.findUnique({
       where: { id: ikiminaId },
     })
 
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
           select: {
             id: true,
             name: true,
-            phone: true,
+            registrationNumber: true,
           },
         },
       },
@@ -112,8 +112,9 @@ export async function POST(request: Request) {
       data: {
         userId: session.user.id,
         action: "IKIMINA_PAYMENT_RECORDED",
-        details: JSON.stringify({
-          paymentId: payment.id,
+        entityType: "IkiminaPayment",
+        entityId: payment.id,
+        newValue: JSON.stringify({
           ikiminaId,
           ikiminaName: ikimina.name,
           amount,
