@@ -88,6 +88,7 @@ export async function GET(request: Request) {
       select: { 
         contributionAmount: true,
         cycleFrequency: true,
+        lateFeeBeforePayout: true,
       },
     })
 

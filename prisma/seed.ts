@@ -249,6 +249,7 @@ async function main() {
           paidAt: new Date('2026-01-10'),
           shareId: share1.id,
           cycleId: activeCycle.id,
+          ikiminaId: ikimina.id,
         },
       })
     }
@@ -270,6 +271,7 @@ async function main() {
           paidAt: new Date('2026-01-17'),
           shareId: share1.id,
           cycleId: activeCycle.id,
+          ikiminaId: ikimina.id,
         },
       })
     }

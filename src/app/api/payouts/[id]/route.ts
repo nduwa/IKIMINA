@@ -170,7 +170,7 @@ export async function DELETE(
         entityId: payoutId,
         oldValue: JSON.stringify({
           shareNumber: existingPayout.share.shareNumber,
-          memberName: existingPayout.share.member.fullName,
+          memberName: existingPayout.share.member?.fullName || 'Unknown',
           amount: existingPayout.amount,
           payoutType: existingPayout.payoutType,
           cycleNumber: existingPayout.cycle.cycleNumber,

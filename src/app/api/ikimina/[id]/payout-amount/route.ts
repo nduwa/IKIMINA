@@ -22,7 +22,7 @@ function verifyMemberToken(request: Request) {
 // GET /api/ikimina/[id]/payout-amount - Get active payout amount for an IKIMINA
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const payload = verifyMemberToken(request)
@@ -30,7 +30,8 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const ikiminaId = params.id
+    const { id } = await params
+    const ikiminaId = id
 
     // Verify the member belongs to this IKIMINA
     if (ikiminaId !== payload.ikiminaId) {

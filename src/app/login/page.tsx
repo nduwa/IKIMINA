@@ -1,11 +1,11 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { signIn } from "next-auth/react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { cn } from "@/lib/utils"
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [emailOrPhone, setEmailOrPhone] = useState("")
@@ -317,5 +317,15 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-gradient-to-br from-[#0B2C4D] via-[#0D3A5F] to-[#0E4B7A] flex items-center justify-center">
+      <div className="text-white">Loading...</div>
+    </div>}>
+      <LoginForm />
+    </Suspense>
   )
 }
